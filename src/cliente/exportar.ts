@@ -1,6 +1,8 @@
 // Exporta el gráfico de una tarjeta como PNG: título, leyenda y gráfico(s) en una sola imagen.
 // Los gráficos son SVG con colores como atributos, así que se pueden rasterizar sin librerías.
 
+import { TOKENS } from './estilos/paleta.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const FUENTE = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
 const ESCALA = 2;
@@ -28,8 +30,8 @@ function tablaASvg(tabla: HTMLTableElement): SVGSVGElement {
     let x = 0;
     f.forEach((c, i) => {
       const w = anchos[i]!;
-      svg.appendChild(el('rect', { x, y: r * alto, width: w, height: alto, fill: c.encabezado ? '#0f2b4a' : c.fondo || (r % 2 ? '#fafbfc' : '#ffffff'), stroke: '#e5e8ed' }));
-      svg.appendChild(el('text', { x: x + 10, y: r * alto + 19, 'font-size': 12, 'font-family': FUENTE, 'font-weight': c.encabezado || i === 0 ? 600 : 400, fill: c.encabezado ? '#ffffff' : '#1b2332' }, c.texto));
+      svg.appendChild(el('rect', { x, y: r * alto, width: w, height: alto, fill: c.encabezado ? TOKENS.superficieAlt : c.fondo || (r % 2 ? TOKENS.filaAlterna : TOKENS.superficie), stroke: TOKENS.bordeSutil }));
+      svg.appendChild(el('text', { x: x + 10, y: r * alto + 19, 'font-size': 12, 'font-family': FUENTE, 'font-weight': c.encabezado || i === 0 ? 600 : 400, fill: c.encabezado ? TOKENS.textoSecundario : TOKENS.texto }, c.texto));
       x += w;
     });
   });
@@ -40,7 +42,7 @@ export async function exportarPNG(contenedor: HTMLElement, titulo: string, archi
   const leyenda = [...contenedor.querySelectorAll('.grafico-leyenda > span')].map(s => {
     const marca = s.querySelector('.grafico-leyenda-marca') as HTMLElement | null;
     const tipo = marca?.classList.contains('linea') ? 'linea' : marca?.classList.contains('discontinua') ? 'discontinua' : marca?.classList.contains('punto') ? 'punto' : 'barra';
-    return { texto: s.textContent ?? '', color: marca?.style.background || marca?.style.borderTopColor || '#8a94a3', tipo };
+    return { texto: s.textContent ?? '', color: marca?.style.background || marca?.style.borderTopColor || TOKENS.textoTerciario, tipo };
   });
   const paneles = [...contenedor.querySelectorAll('.grafico-panel')];
   const graficos: { titulo: string; svg: SVGSVGElement }[] = paneles.length
@@ -62,8 +64,8 @@ export async function exportarPNG(contenedor: HTMLElement, titulo: string, archi
   const alto = margen * 2 + altoTitulo + altoLeyenda + altoPanel + Math.max(...altos);
 
   const svg = el('svg', { xmlns: NS, width: ancho, height: alto, viewBox: `0 0 ${ancho} ${alto}` });
-  svg.appendChild(el('rect', { x: 0, y: 0, width: ancho, height: alto, fill: '#ffffff' }));
-  svg.appendChild(el('text', { x: margen, y: margen + 20, 'font-size': 20, 'font-weight': 700, 'font-family': FUENTE, fill: '#0f2b4a' }, titulo));
+  svg.appendChild(el('rect', { x: 0, y: 0, width: ancho, height: alto, fill: TOKENS.superficie }));
+  svg.appendChild(el('text', { x: margen, y: margen + 20, 'font-size': 20, 'font-weight': 700, 'font-family': FUENTE, fill: TOKENS.texto }, titulo));
   let lx = margen;
   const ly = margen + altoTitulo + 12;
   for (const l of leyenda) {
@@ -71,13 +73,13 @@ export async function exportarPNG(contenedor: HTMLElement, titulo: string, archi
     else if (l.tipo === 'discontinua') svg.appendChild(el('line', { x1: lx, x2: lx + 18, y1: ly - 4, y2: ly - 4, stroke: l.color, 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
     else if (l.tipo === 'punto') svg.appendChild(el('circle', { cx: lx + 5, cy: ly - 4, r: 5, fill: l.color }));
     else svg.appendChild(el('rect', { x: lx, y: ly - 10, width: 12, height: 12, rx: 3, fill: l.color }));
-    svg.appendChild(el('text', { x: lx + 24, y: ly, 'font-size': 13, 'font-family': FUENTE, fill: '#56637a' }, l.texto));
+    svg.appendChild(el('text', { x: lx + 24, y: ly, 'font-size': 13, 'font-family': FUENTE, fill: TOKENS.textoSecundario }, l.texto));
     lx += 24 + l.texto.length * 7 + 24;
   }
   let x = margen;
   const y = margen + altoTitulo + altoLeyenda;
   graficos.forEach((g, i) => {
-    if (g.titulo) svg.appendChild(el('text', { x, y: y + 16, 'font-size': 14, 'font-weight': 600, 'font-family': FUENTE, fill: '#1b2332' }, g.titulo));
+    if (g.titulo) svg.appendChild(el('text', { x, y: y + 16, 'font-size': 14, 'font-weight': 600, 'font-family': FUENTE, fill: TOKENS.texto }, g.titulo));
     const copia = g.svg.cloneNode(true) as SVGSVGElement;
     copia.setAttribute('x', String(x));
     copia.setAttribute('y', String(y + altoPanel));

@@ -1,3 +1,4 @@
+import { TOKENS } from '../estilos/paleta.js';
 import { useSesion } from '../i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api.js';
@@ -189,7 +190,7 @@ export function TabAsesores({ onCredibilidadCambio, onAbrirLaptop, soloLectura }
         const k = capa.getContext('2d')!;
         k.clearRect(0, 0, P.ANCHO, P.ALTO);
         cajasRef.current[per.id] = P.dibujarPersonaje(k, per, est);
-        if (est.resaltado && a.fase === 'sala') P.contorno(c, capa, '#f2c14e');
+        if (est.resaltado && a.fase === 'sala') P.contorno(c, capa, TOKENS.pixelAmbar);
         c.drawImage(capa, 0, 0);
       }
       c.drawImage(mesa, 0, 0);
