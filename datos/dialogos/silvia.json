@@ -9,7 +9,6 @@
       {"si": "captura_por_mucho", "texto": "Lo que me preocupa es la gente. El error de captura es, por mucho, el más frecuente.", "sino": "Lo que me preocupa es la gente. El error de captura es el más frecuente."},
       {"si": "num_sucursales", "texto": "Déjame organizar una capacitación para las {{num_sucursales}} sucursales. Yo la coordino.", "sino": "Déjame organizar una capacitación para todas las sucursales. Yo la coordino."}
     ],
-    "pendiente": "Validar: Silvia dice que el error de captura es el más frecuente y propone capacitar a las 18 sucursales. Revisar en qué sucursales se concentran.",
     "afirmacion": { "id": "error_captura_frecuente", "verificable": true, "veredicto": "cierta" },
     "respuestas": [
       { "texto": "Déjame revisar dónde se concentran los errores.", "efecto": "abrir_laptop", "credibilidad": 0 },
@@ -164,7 +163,6 @@
       "Capacitación para todas las sucursales. Cuesta 100 unidades, pero llega a todos.",
       "El error de captura es el más frecuente y el más fácil de corregir con entrenamiento."
     ],
-    "pendiente": "Recomendación de Silvia: capacitar a las 18 sucursales (100 unidades). Antes, revisar si los errores se concentran en pocas sucursales.",
     "respuestas": [
       { "texto": "Es demasiado caro.", "efecto": "rechazar", "credibilidad": 0 },
       { "texto": "Adelante.", "efecto": "aceptar:3", "credibilidad": 1 }

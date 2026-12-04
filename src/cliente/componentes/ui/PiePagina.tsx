@@ -11,7 +11,7 @@ export function PiePagina({ oscuro = false }: Props) {
       <div className="contenedor pie-pagina-contenido">
         <div>
           <strong>IPADE Business School</strong>
-          <span className="pie-pagina-separador" aria-hidden="true">·</span>
+          <span className="pie-pagina-separador" aria-hidden="true">|</span>
           <span>{t('ui.pie.area')}</span>
         </div>
         <div className="pie-pagina-secundario">

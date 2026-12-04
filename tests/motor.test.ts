@@ -11,6 +11,8 @@ function metodo(n: number, capacitoSinEstratificar = false) {
 }
 import type { KPIs } from '../src/servidor/motor/kpis.js';
 import config from '../config/simulador.json' with { type: 'json' };
+import verdad from '../datos/R2_verdad_oculta.json' with { type: 'json' };
+import { causasVotadas } from '../src/compartido/causas.js';
 
 const kpisBase: KPIs = { ...config.kpisIniciales };
 
@@ -51,88 +53,61 @@ function jugarPartida(opts: {
   return partida;
 }
 
+// Causas votadas con su gráfico de respaldo: la clave es la causa del catálogo, el valor la verificación del gráfico
+function votadas(...ciclos: Record<string, string | null>[]) {
+  return causasVotadas(ciclos.map((c, i) => ({
+    ciclo: i + 1,
+    causas: Object.entries(c).map(([causaId, verificacionId]) => ({ causaId, graficoId: verificacionId ? `g-${causaId}` : null, verificacionId })),
+  })));
+}
+const HERRAMIENTAS = ['histograma', 'pareto', 'dispersion', 'tabla_dinamica', 'carta_control'];
+const FOCO = verdad.sucursales_foco;
+
 describe('Desenlaces', () => {
-  it('Reconversion: acciones 1, 4, 5 con diagnostico completo', () => {
-    const partida = jugarPartida({ accionesCiclo1: [1, 4, 5] });
-
+  it('Reconversión: las 4 causas reales con gráficos y las acciones 1 y 2 en las sucursales de foco', () => {
+    const partida = jugarPartida({ accionesCiclo1: [1, 2], sucursales: FOCO });
     const desglose = evaluarPartida(
-      partida,
-      kpisBase,
-      [
-        { id: 'ventana_captura_cuello', nombre: 'Ventana de captura como cuello' },
-        { id: 'reproceso_documental', nombre: 'Reproceso documental' },
-        { id: 'fuga_aprobados_sin_plastico', nombre: 'Fuga de aprobados sin plastico' },
-        { id: 'secuencia_tardia_buro', nombre: 'Secuencia tardia del buro' },
-      ],
-      5, 3, 0,
-      ['histograma', 'pareto', 'diagrama_corrida', 'dispersion'],
-      metodo(5),
-      config.puntuacion
+      partida, kpisBase,
+      votadas(
+        { retrabajo: 'retrabajo_intentos', cuello_captura: 'medianas_iguales', error_captura: 'error_captura_frecuente' },
+        { concentracion: 'concentracion_sucursales', retrabajo: 'retrabajo_intentos' },
+      ),
+      6, 2, 0, HERRAMIENTAS, metodo(5), config.puntuacion,
     );
-    const desenlace = determinarDesenlace(desglose.total, partida.destituido, config.desenlaces);
-    expect(desenlace.id).toBe('reconversion');
-    expect(desglose.total).toBeGreaterThanOrEqual(850);
+    expect(desglose.diagnostico).toBe(300);
+    expect(determinarDesenlace(desglose.total, partida.destituido, config.desenlaces).id).toBe('reconversion');
   });
 
-  it('Buen trabajo incompleto: checklist y diagnostico parcial', () => {
-    const partida = jugarPartida({ accionesCiclo1: [1] });
-
-    const desglose = evaluarPartida(
-      partida,
-      kpisBase,
-      [
-        { id: 'ventana_captura_cuello', nombre: 'Ventana de captura' },
-        { id: 'reproceso_documental', nombre: 'Reproceso documental' },
-        { id: 'fuga_aprobados_sin_plastico', nombre: 'Fuga de aprobados sin plastico' },
-      ],
-      4, 2, 0,
-      ['histograma', 'pareto', 'diagrama_corrida'],
-      metodo(3),
-      config.puntuacion
-    );
-    const desenlace = determinarDesenlace(desglose.total, partida.destituido, config.desenlaces);
-    expect(desenlace.id).toBe('buen_trabajo');
-    expect(desglose.total).toBeGreaterThanOrEqual(650);
-    expect(desglose.total).toBeLessThanOrEqual(849);
+  it('Capacitar en otras sucursales tiene efecto proporcional', () => {
+    const foco = jugarPartida({ accionesCiclo1: [2], sucursales: FOCO });
+    const una = jugarPartida({ accionesCiclo1: [2], sucursales: [FOCO[0]!, 214, 243] });
+    const ninguna = jugarPartida({ accionesCiclo1: [2], sucursales: [214, 243, 631] });
+    expect(foco.kpis.erroresCaptura).toBeLessThan(una.kpis.erroresCaptura);
+    expect(una.kpis.erroresCaptura).toBeLessThan(ninguna.kpis.erroresCaptura);
+    expect(ninguna.kpis.erroresCaptura).toBe(kpisBase.erroresCaptura);
   });
 
-  it('Sobreviviste: accion de back office y diagnostico debil', () => {
-    const partida = jugarPartida({ accionesCiclo1: [6] });
-
+  it('Quien vota CrOP y capacita a las 18 no supera Sobreviviste, aun con buen método', () => {
+    const partida = jugarPartida({ accionesCiclo1: [3] });
     const desglose = evaluarPartida(
-      partida,
-      kpisBase,
-      [
-        { id: 'ventana_captura_cuello', nombre: 'Ventana de captura' },
-        { id: 'reproceso_documental', nombre: 'Reproceso documental' },
-      ],
-      3, 1, 1,
-      ['pareto', 'histograma'],
-      metodo(1),
-      config.puntuacion
+      partida, kpisBase,
+      votadas({ cuello_crop: null, error_captura: 'error_captura_frecuente', cuello_captura: 'medianas_iguales' }),
+      6, 2, 0, HERRAMIENTAS, metodo(5, true), config.puntuacion,
     );
-    const desenlace = determinarDesenlace(desglose.total, partida.destituido, config.desenlaces);
-    expect(desenlace.id).toBe('sobreviviste');
-    expect(desglose.total).toBeGreaterThanOrEqual(450);
-    expect(desglose.total).toBeLessThanOrEqual(649);
+    expect(desglose.total).toBeLessThan(650);
+    expect(['sobreviviste', 'en_la_mira', 'destituido']).toContain(determinarDesenlace(desglose.total, partida.destituido, config.desenlaces).id);
   });
 
-  it('En la mira: accion inutil y causa unica', () => {
-    const partida = jugarPartida({ accionesCiclo1: [7] });
-
+  it('Los hallazgos secundarios (plástico y buró) no suman al diagnóstico', () => {
+    const partida = jugarPartida({ accionesCiclo1: [4, 5] });
     const desglose = evaluarPartida(
-      partida,
-      kpisBase,
-      [{ id: 'ventana_captura_cuello', nombre: 'Ventana de captura' }],
-      1, 0, 2,
-      ['pareto'],
-      metodo(1),
-      config.puntuacion
+      partida, kpisBase,
+      votadas({ plastico: 'atorados_sin_plastico', buro: 'secuencia_buro' }),
+      2, 0, 0, HERRAMIENTAS, metodo(3), config.puntuacion,
     );
-    const desenlace = determinarDesenlace(desglose.total, partida.destituido, config.desenlaces);
-    expect(desenlace.id).toBe('en_la_mira');
-    expect(desglose.total).toBeGreaterThanOrEqual(250);
-    expect(desglose.total).toBeLessThanOrEqual(449);
+    expect(desglose.diagnostico).toBe(0);
+    expect(desglose.causas.every(c => c.tipo === 'secundaria' && c.puntos === 0)).toBe(true);
+    expect(determinarDesenlace(desglose.total, partida.destituido, config.desenlaces).id).not.toBe('reconversion');
   });
 
   it('Destituido: no toma acciones y promete imposibles', () => {
@@ -150,7 +125,7 @@ describe('Desenlaces', () => {
   });
 
   it('El motor respeta los 4 ciclos', () => {
-    const partida = jugarPartida({ accionesCiclo1: [1, 4, 5] });
+    const partida = jugarPartida({ accionesCiclo1: [1, 2], sucursales: FOCO });
     expect(partida.resultadosCiclo.length).toBe(4);
     expect(partida.terminada).toBe(true);
   });

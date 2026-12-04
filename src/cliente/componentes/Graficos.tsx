@@ -343,7 +343,7 @@ export function DispersionGrafico({ r, ancho: fijo, alto = ALTO }: { r: Resultad
     <>
       <Leyenda elementos={[
         ...(r.grupos.length ? r.grupos.map((g, i) => ({ color: PALETA.grupos[Math.min(i, 3)]!, texto: g, tipo: 'punto' as const })) : []),
-        { color: PALETA.acento, texto: `${t('graficos.tendencia')} · ${t('graficos.correlacion')} ${Number.isFinite(r.r) ? r.r.toFixed(3) : '-'} · ${t('graficos.casos')} ${r.puntos.length}`, tipo: 'linea' },
+        { color: PALETA.acento, texto: `${t('graficos.tendencia')}, ${t('graficos.correlacion')} ${Number.isFinite(r.r) ? r.r.toFixed(3) : '-'}, ${t('graficos.casos')} ${r.puntos.length}`, tipo: 'linea' },
       ]} />
       <Marco refDiv={ref} tip={tip} alto={alto}>
         <Svg ancho={ancho} alto={alto} onLeave={() => setTip(null)}>
@@ -390,7 +390,7 @@ export function CorridaGrafico({ r, ancho: fijo, alto = ALTO }: { r: ResultadoCo
     const p = vs[i];
     if (!p) return;
     setActivo(i);
-    setTip({ x: sx(i), y: sy(p.v) - 10, contenido: <><strong>{fmt(p.v, r.esFecha)}</strong><br />{t('graficos.solicitud')} {p.id} · {formatoFecha(p.fecha)}</> });
+    setTip({ x: sx(i), y: sy(p.v) - 10, contenido: <><strong>{fmt(p.v, r.esFecha)}</strong><br />{t('graficos.solicitud')} {p.id}, {formatoFecha(p.fecha)}</> });
   }
 
   return (
@@ -464,7 +464,7 @@ export function ControlGrafico({ r, ancho: fijo, alto = ALTO }: { r: ResultadoCo
                 stroke={senal ? PALETA.acento : PALETA.superficie} strokeWidth={2}
                 onMouseEnter={() => setTip({
                   x: sx(i), y: sy(p.media) - 10,
-                  contenido: <><strong>{etPeriodo(p.periodo)}</strong><br />{t('graficos.media')}: {formatoNumero(p.media)} · {t('graficos.n')} = {p.n}<br />
+                  contenido: <><strong>{etPeriodo(p.periodo)}</strong><br />{t('graficos.media')}: {formatoNumero(p.media)}, {t('graficos.n')} = {p.n}<br />
                     {t('graficos.limites')}: {formatoNumero(p.lci)} / {formatoNumero(p.lcs)}
                     {p.fuera && <><br /><strong>{t('graficos.fueraControl')}</strong></>}
                     {!p.fuera && p.racha && <><br /><strong>{t('graficos.racha', { n: LARGO_RACHA })}</strong></>}</>,
@@ -518,7 +518,7 @@ export function CajaGrafico({ r, ancho: fijo, alto = ALTO }: { r: ResultadoCaja;
               <rect x={cx(i) - banda / 2} y={m.top} width={banda} height={ih} fill="transparent"
                 onMouseMove={() => setTip({
                   x: cx(i), y: sy(c.q3) - 10,
-                  contenido: <><strong>{c.grupo}</strong> · {t('graficos.n')} = {c.n}<br />{t('graficos.maximo')}: {formatoNumero(c.max)}<br />{t('graficos.q3')}: {formatoNumero(c.q3)}<br />
+                  contenido: <><strong>{c.grupo}</strong>, {t('graficos.n')} = {c.n}<br />{t('graficos.maximo')}: {formatoNumero(c.max)}<br />{t('graficos.q3')}: {formatoNumero(c.q3)}<br />
                     {t('graficos.mediana')}: {formatoNumero(c.mediana)}<br />{t('graficos.q1')}: {formatoNumero(c.q1)}<br />{t('graficos.minimo')}: {formatoNumero(c.min)}</>,
                 })} />
             </g>

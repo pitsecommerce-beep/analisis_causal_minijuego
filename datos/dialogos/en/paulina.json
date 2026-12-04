@@ -9,7 +9,6 @@
       "There is something important: the files the bureau rejects already had weeks of work in them.",
       "We are building files for people who do not qualify."
     ],
-    "pendiente": "Validate: Paulina says files rejected by the bureau already had weeks of work in them. Check how many days are lost.",
     "afirmacion": {
       "id": "trabajo_perdido_buro",
       "verificable": true,
@@ -245,7 +244,6 @@
       "Raise the minimum internal score. It costs 5 units and filters out those who do not qualify earlier.",
       "Some customers are lost, but the portfolio carries less risk."
     ],
-    "pendiente": "Paulina’s recommendation: raise the minimum internal score, 5 units. Careful: conversion may drop.",
     "respuestas": [
       {
         "texto": "I do not want to lose customers.",

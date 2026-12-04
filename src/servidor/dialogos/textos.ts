@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { RAIZ } from '../raiz.js';
 import type { NodoDialogo } from './motor-dialogos.js';
 import type { DatosCargados } from '../datos/cargador.js';
+import { sucursalesFoco } from '../datos/cargador.js';
 import type { ClaveDatos, Idioma } from '../../compartido/configuracion.js';
 
 export const PERSONAJES_DIALOGO = ['bernardo', 'oscar', 'paulina', 'silvia', 'diego', 'ramon'];
@@ -46,7 +47,6 @@ export function resolverDialogos(crudos: Record<string, NodoCrudo[]>, v: Variabl
   return Object.fromEntries(Object.entries(crudos).map(([p, nodos]) => [p, nodos.map((n) => ({
     ...n,
     lineas: resolverLineas(n.lineas, v),
-    ...(n.pendiente ? { pendiente: sustituir(n.pendiente, v) } : {}),
     respuestas: n.respuestas.map((r) => ({ ...r, texto: sustituir(r.texto, v) })),
   }))]));
 }
@@ -66,6 +66,7 @@ export function variablesDialogo(clave: ClaveDatos, datos: DatosCargados, idioma
   const porSucursal = new Map<number, number>();
   for (const s of datos.solicitudes) porSucursal.set(s.branchNum, (porSucursal.get(s.branchNum) ?? 0) + s.erroresPorCaso);
   const ranking = [...porSucursal.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => String(s));
+  const foco = sucursalesFoco(datos);
   const tipos = [e.erroresCaptura, e.erroresIncompletos, e.erroresIlegibles].sort((a, b) => b - a);
   const pctCaptura = e.erroresTotales ? (e.erroresCaptura / e.erroresTotales) * 100 : 0;
   const fraccion = Math.abs(pctCaptura - 50) <= 3
@@ -80,7 +81,7 @@ export function variablesDialogo(clave: ClaveDatos, datos: DatosCargados, idioma
   const valores: Record<string, string> = {
     atorados: fmt(e.atorados, idioma),
     num_sucursales: String(e.sucursales),
-    top3_a: ranking[0] ?? '', top3_b: ranking[1] ?? '', top3_c: ranking[2] ?? '',
+    top3_a: String(foco[0] ?? ''), top3_b: String(foco[1] ?? ''), top3_c: String(foco[2] ?? ''),
     top2_a: ranking[0] ?? '', top2_b: ranking[1] ?? '',
     pct_top3: String(Math.round(e.pctErroresTop3)),
     fraccion_captura: fraccion,

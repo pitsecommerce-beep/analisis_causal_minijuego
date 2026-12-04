@@ -1,19 +1,18 @@
 import type { EstadoPartida } from '../motor/ciclos.js';
 import type { KPIs } from '../motor/kpis.js';
-import { PREFIJO_SIN_RESPALDO, PREFIJO_SIN_VERIFICAR } from '../../compartido/espina.js';
 import { HITOS } from '../../compartido/metodo.js';
 import type { Hito, Hitos } from '../../compartido/metodo.js';
+import type { CausaEvaluable, ClaveCausa } from '../../compartido/causas.js';
 
-export interface CausaDeclarada {
-  id: string;
-  nombre: string;
-}
-
-const CAUSAS_REALES: Record<string, number> = {
-  ventana_captura_cuello: 110,
-  reproceso_documental: 90,
-  fuga_aprobados_sin_plastico: 60,
-  secuencia_tardia_buro: 40,
+// Puntos de cada causa raíz del caso (config/simulador.json, puntuacion.diagnostico)
+export const CAUSAS_REALES: Record<ClaveCausa, number> = {
+  retrabajoIntentos: 100,
+  cuelloCaptura: 80,
+  errorCapturaPrincipal: 60,
+  concentracionSucursales: 60,
+  // Hallazgos secundarios válidos: no suman ni penalizan
+  fugaAprobadosSinPlastico: 0,
+  secuenciaTardiaBuro: 0,
 };
 
 export interface Desglose {
@@ -25,6 +24,10 @@ export interface Desglose {
   penalizaciones: number;
   total: number;
   detalles: string[];
+  // Causas votadas, para la pantalla de Resultados
+  causas: { id: string; tipo: CausaEvaluable['tipo']; verificada: boolean; puntos: number }[];
+  // Hitos del método observados, para decir qué faltó
+  hitos: Hitos;
 }
 
 export interface Desenlace {
@@ -33,36 +36,32 @@ export interface Desenlace {
 }
 
 export function evaluarDiagnostico(
-  causasDeclaradas: CausaDeclarada[],
+  causas: CausaEvaluable[],
   config: Record<string, number>
-): { puntos: number; detalles: string[] } {
+): { puntos: number; detalles: string[]; causas: Desglose['causas'] } {
   let puntos = 0;
   const detalles: string[] = [];
+  const evaluadas: Desglose['causas'] = [];
+  const penalizacion = config.penalizacionCausaEspuria ?? -40;
 
-  for (const causa of causasDeclaradas) {
-    // Verificada con datos, pero el análisis no respalda ninguna de las causas raíz
-    if (causa.id.startsWith(PREFIJO_SIN_RESPALDO)) {
-      detalles.push(`${causa.nombre} (verificada, sin relación con una causa raíz): 0`);
-      continue;
-    }
-    if (causa.id.startsWith(PREFIJO_SIN_VERIFICAR)) {
-      const penalizacion = config.penalizacionCausaEspuria ?? -40;
-      puntos += penalizacion;
-      detalles.push(`${causa.nombre} (votada sin verificar): ${penalizacion}`);
-      continue;
-    }
-    const valor = CAUSAS_REALES[causa.id];
-    if (valor != null) {
-      puntos += valor;
-      detalles.push(`${causa.nombre}: +${valor}`);
+  for (const c of causas) {
+    let p = 0;
+    if (c.tipo === 'espuria') {
+      p = penalizacion;
+      detalles.push(`${c.id} (causa espuria): ${p}`);
+    } else if (c.tipo === 'raiz' && c.clave) {
+      p = c.verificada ? (config[c.clave] ?? CAUSAS_REALES[c.clave]) : 0;
+      detalles.push(c.verificada ? `${c.id}: +${p}` : `${c.id} (sin gráfico que la respalde): 0`);
+    } else if (c.tipo === 'secundaria') {
+      detalles.push(`${c.id} (hallazgo adicional válido): 0`);
     } else {
-      const penalizacion = config.penalizacionCausaEspuria ?? -40;
-      puntos += penalizacion;
-      detalles.push(`${causa.nombre} (espuria): ${penalizacion}`);
+      detalles.push(`${c.id}: 0`);
     }
+    puntos += p;
+    evaluadas.push({ id: c.id, tipo: c.tipo, verificada: c.verificada, puntos: p });
   }
 
-  return { puntos: Math.max(0, puntos), detalles };
+  return { puntos: Math.max(0, Math.min(config.total ?? 300, puntos)), detalles, causas: evaluadas };
 }
 
 export function evaluarCriterio(
@@ -241,7 +240,7 @@ export interface ConfigPuntuacion {
 export function evaluarPartida(
   partida: EstadoPartida,
   kpisIniciales: KPIs,
-  causasDeclaradas: CausaDeclarada[],
+  causasDeclaradas: CausaEvaluable[],
   afirmacionesVerificadas: number,
   refutacionesConDatos: number,
   accionesSinVerificar: number,
@@ -274,6 +273,8 @@ export function evaluarPartida(
     compromisos: comp.puntos,
     penalizaciones: pen.puntos,
     total,
+    causas: diag.causas,
+    hitos: metodo.hitos,
     detalles: [
       '=== DIAGNÓSTICO ===',
       ...diag.detalles,

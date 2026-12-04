@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { CONFIG_POR_DEFECTO, configDeSesion, vincular } from '../../compartido/configuracion.js';
-import type { Base, ConfigSesion, Idioma, Modo, Version } from '../../compartido/configuracion.js';
+import type { Base, ConfigSesion, Idioma, Modo } from '../../compartido/configuracion.js';
 import { useSondeo } from '../sondeo.js';
 import { useUI } from '../componentes/ui/Notificaciones.js';
 import { PiePagina } from '../componentes/ui/PiePagina.js';
@@ -10,6 +10,7 @@ import { VistaAcceso } from '../componentes/ui/VistaAcceso.js';
 import { CampoContrasena } from '../componentes/ui/CampoContrasena.js';
 import { LineaTiempo } from '../componentes/LineaTiempo.js';
 import { TablerosProfesor } from '../componentes/TablerosProfesor.js';
+import { useTitulo } from '../titulo.js';
 
 const INTERVALO_REFRESCO = 4000;
 
@@ -146,8 +147,8 @@ function Registro() {
 function resumenConfig(sesion: Record<string, unknown>): string {
   const c = configDeSesion(sesion);
   const modo = c.modo === 'completo' ? 'Completo' : 'Informativo';
-  const datos = c.version === 'extendida' ? 'extendida' : `original ${c.base}`;
-  return `${modo} · ${datos} · ${c.idioma === 'es' ? 'español' : 'inglés'}`;
+  const datos = c.version === 'extendida' ? 'base sintética' : `base ${c.base}`;
+  return `${modo}, ${datos}, ${c.idioma === 'es' ? 'español' : 'inglés'}`;
 }
 
 function Panel() {
@@ -395,7 +396,7 @@ function Panel() {
             <img src="/favicon.png" alt="IPADE" width={40} height={40} style={{ flexShrink: 0 }} />
             <div>
               <h1 style={{ fontSize: 20, fontWeight: 700 }}>Panel del Profesor</h1>
-              <p style={{ fontSize: 12, opacity: 0.6 }}>Director de Operaciones · ETF Bank</p>
+              <p style={{ fontSize: 12, opacity: 0.6 }}>Director de Operaciones, ETF Bank</p>
             </div>
           </div>
           <button
@@ -430,32 +431,39 @@ function Panel() {
                   </button>
                 </div>
                 <div className="config-sesion">
-                  <label>Modo
-                    <select value={config.modo} onChange={e => setConfig(c => vincular(c, { modo: e.target.value as Modo }))}>
-                      <option value="completo">Completo</option>
-                      <option value="informativo">Informativo</option>
+                  <div className="config-opcion">
+                    <label htmlFor="config-modo">Modo</label>
+                    <select id="config-modo" value={config.modo} aria-describedby="nota-modo" onChange={e => setConfig(c => vincular(c, { modo: e.target.value as Modo }))}>
+                      <option value="completo">Modo completo: simulación por ciclos</option>
+                      <option value="informativo">Modo informativo: caso original</option>
                     </select>
-                  </label>
-                  <label>Versión
-                    <select value={config.version} onChange={e => setConfig(c => vincular(c, { version: e.target.value as Version }))}>
-                      <option value="extendida">Extendida</option>
-                      <option value="original">Original</option>
-                    </select>
-                  </label>
-                  <label>Base
-                    <select value={config.base} disabled={config.version === 'extendida'}
-                      title={config.version === 'extendida' ? 'La versión extendida está construida sobre la base A' : undefined}
+                    <p id="nota-modo" className="config-nota">
+                      {config.modo === 'completo'
+                        ? 'Base sintética de 1,500 solicitudes en 4 ciclos, unos 40 minutos. Los equipos deciden acciones, ven su efecto en los indicadores y reciben puntaje.'
+                        : 'Las 103 solicitudes reales del caso, sin ciclos ni puntaje. Para analizar y preparar el A3.'}
+                    </p>
+                  </div>
+                  <div className="config-opcion">
+                    <label htmlFor="config-base">Base A o B</label>
+                    <select id="config-base" value={config.base} disabled={config.modo === 'completo'} aria-describedby="nota-base"
                       onChange={e => setConfig(c => vincular(c, { base: e.target.value as Base }))}>
                       <option value="A">A</option>
                       <option value="B">B</option>
                     </select>
-                  </label>
-                  <label>Idioma
-                    <select value={config.idioma} onChange={e => setConfig(c => vincular(c, { idioma: e.target.value as Idioma }))}>
+                    <p id="nota-base" className="config-nota">
+                      {config.modo === 'completo'
+                        ? 'No aplica al modo completo, que usa la base sintética.'
+                        : 'Dos muestras distintas de 103 casos. Usa la B si el grupo ya conoce la A. Solo aplica al modo informativo.'}
+                    </p>
+                  </div>
+                  <div className="config-opcion">
+                    <label htmlFor="config-idioma">Idioma</label>
+                    <select id="config-idioma" value={config.idioma} aria-describedby="nota-idioma" onChange={e => setConfig(c => vincular(c, { idioma: e.target.value as Idioma }))}>
                       <option value="es">Español</option>
                       <option value="en">Inglés</option>
                     </select>
-                  </label>
+                    <p id="nota-idioma" className="config-nota">Idioma de los textos y de los datos.</p>
+                  </div>
                 </div>
               </form>
             </div>
@@ -654,6 +662,7 @@ function Panel() {
                     <input type="checkbox" className="casilla" checked={modoExp} onChange={e => setModoExp(e.target.checked)} />
                     <span style={{ fontSize: 14 }}>Activar modo experimento</span>
                   </label>
+                  <p className="config-nota">Asigna al azar el porcentaje indicado de participantes a un asesor algorítmico. Solo para investigación; déjalo apagado en clase.</p>
                   {modoExp && (
                     <div style={{ marginBottom: 12 }}>
                       <label htmlFor="pct-trat" style={{ fontSize: 13, display: 'block', marginBottom: 6, color: 'var(--color-texto-secundario)' }}>
@@ -714,6 +723,7 @@ function Panel() {
 }
 
 export function Profesor() {
+  useTitulo('Panel del profesor');
   return (
     <Routes>
       <Route index element={<Login />} />

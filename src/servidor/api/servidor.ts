@@ -21,14 +21,15 @@ import {
 import { normalizarTablero, tableroVacio } from '../../compartido/tablero.js';
 import { generarRecomendacion } from '../experimento/asesor-algoritmico.js';
 import { serializarDialogo, deserializarDialogo } from '../db/serializar.js';
-import { autenticarProfesor, autenticarJugador, soloModoCompleto } from './middleware.js';
+import { autenticarProfesor, autenticarJugador, soloModoCompleto, idempotente } from './middleware.js';
 import { validarConfig, configDeSesion, claveDatos, CLAVES_DATOS } from '../../compartido/configuracion.js';
 import type { ClaveDatos, Idioma } from '../../compartido/configuracion.js';
 import { DICCIONARIOS } from '../../compartido/i18n/index.js';
 import { libroComentarios } from '../datos/excel.js';
 import { estaConectado } from './presencia.js';
-import { normalizarEspina, validarVotacion, causasDesdeEspina, ESPINA_VACIA } from '../../compartido/espina.js';
-import type { Espina } from '../../compartido/espina.js';
+import { validarVotacion, causasVotadas, accionSustentada, CAUSAS_POR_ACCION } from '../../compartido/causas.js';
+import type { Votacion } from '../../compartido/causas.js';
+import { MAX_SUCURSALES_CAPACITACION } from '../motor/acciones.js';
 import { TIPOS_EVENTO, resumirMetodo, evaluarHitos, avisosPorAcciones } from '../../compartido/metodo.js';
 import type { VinculoAccion } from '../../compartido/metodo.js';
 import { esCorreoProfesor, MENSAJE_DOMINIO } from './dominio.js';
@@ -154,8 +155,15 @@ function estadoPublico(partida: Record<string, unknown>) {
     resultadosCiclo: estado.resultadosCiclo,
     destituido: estado.destituido,
     terminada: estado.terminada,
+    votaciones: votacionesDe(estado),
+    semilla: estado.semilla,
     fase: partida.fase,
   };
+}
+
+// Las votaciones de causas viven dentro del estado de la partida (JSONB); el motor conserva las claves extra
+function votacionesDe(estado: Record<string, unknown>): Votacion[] {
+  return Array.isArray(estado['votaciones']) ? (estado['votaciones'] as Votacion[]) : [];
 }
 
 // ╔══════════════════════════════════════╗
@@ -658,7 +666,7 @@ app.get('/api/partida', autenticarJugador, async (req, res) => {
   }
 });
 
-app.post('/api/partida/acciones', autenticarJugador, soloModoCompleto, sesionActiva, async (req, res) => {
+app.post('/api/partida/acciones', autenticarJugador, soloModoCompleto, sesionActiva, idempotente, async (req, res) => {
   const { acciones } = req.body;
   if (!Array.isArray(acciones) || acciones.length === 0) {
     res.status(400).json({ error: 'Acciones requeridas (array de {accionId})' });
@@ -675,10 +683,19 @@ app.post('/api/partida/acciones', autenticarJugador, soloModoCompleto, sesionAct
 
     const estado = partida.estado as any;
     const cicloActual = estado.cicloActual as number;
-    const accionesParaMotor = acciones.map((a: { accionId: number }) => ({
-      accionId: a.accionId,
+    const accionesParaMotor = acciones.map((a: { accionId: number; sucursales?: unknown }) => ({
+      accionId: Number(a.accionId),
       cicloElegido: cicloActual,
+      sucursalesNombradas: Array.isArray(a.sucursales)
+        ? [...new Set(a.sucursales.map(Number).filter(Number.isFinite))].slice(0, MAX_SUCURSALES_CAPACITACION)
+        : undefined,
     }));
+    const requiere = accionesParaMotor.find((a: { accionId: number; sucursalesNombradas: number[] | undefined }) =>
+      (config.acciones as { id: number; requiereSucursales?: boolean }[]).find(c => c.id === a.accionId)?.requiereSucursales && !a.sucursalesNombradas?.length);
+    if (requiere) {
+      res.status(400).json({ error: `Elige hasta ${MAX_SUCURSALES_CAPACITACION} sucursales para la capacitación focalizada.`, campo: 'sucursales' });
+      return;
+    }
 
     const resultado = elegirAcciones(estado, accionesParaMotor, config.acciones as any);
     if (!resultado.ok) {
@@ -693,12 +710,13 @@ app.post('/api/partida/acciones', autenticarJugador, soloModoCompleto, sesionAct
       }
     }
 
-    // Cada acción se liga a la causa de la espina que pretende atacar
-    const espina = espinaDe(estado);
-    const vinculos: VinculoAccion[] = acciones.map((a: { accionId: number; tarjetaId?: string }) => {
-      const t = espina.tarjetas.find(x => x.id === a.tarjetaId);
-      return { accionId: a.accionId, tarjetaId: t?.id ?? null, verificada: !!t && t.estado === 'verificada' && t.evidencias.length > 0 };
-    });
+    // Cada acción está sustentada si la causa que ataca ya fue respaldada con datos
+    const verificaciones = await listarVerificaciones(partida.id);
+    const vinculos: VinculoAccion[] = accionesParaMotor.map((a: { accionId: number }) => ({
+      accionId: a.accionId,
+      verificada: accionSustentada(a.accionId, verificaciones),
+      raiz: CAUSAS_POR_ACCION[a.accionId]?.raiz ?? false,
+    }));
     const previos = await eventosDe(partida.id);
     const idioma = jugador.config.idioma;
     const nombres = Object.fromEntries(config.acciones.map(a => [a.id, idioma === 'en' ? a.nombre_en ?? a.nombre : a.nombre]));
@@ -714,7 +732,7 @@ app.post('/api/partida/acciones', autenticarJugador, soloModoCompleto, sesionAct
   }
 });
 
-app.post('/api/partida/compromiso', autenticarJugador, soloModoCompleto, sesionActiva, async (req, res) => {
+app.post('/api/partida/compromiso', autenticarJugador, soloModoCompleto, sesionActiva, idempotente, async (req, res) => {
   const { metrica, valorPrometido } = req.body;
   if (!metrica || valorPrometido == null) {
     res.status(400).json({ error: 'Métrica y valor prometido requeridos' });
@@ -739,7 +757,7 @@ app.post('/api/partida/compromiso', autenticarJugador, soloModoCompleto, sesionA
   }
 });
 
-app.post('/api/partida/avanzar', autenticarJugador, soloModoCompleto, sesionActiva, async (req, res) => {
+app.post('/api/partida/avanzar', autenticarJugador, soloModoCompleto, sesionActiva, idempotente, async (req, res) => {
   try {
     const jugador = (req as RequestJugador).jugador;
     const partida = await obtenerPartida(jugador.id);
@@ -753,9 +771,9 @@ app.post('/api/partida/avanzar', autenticarJugador, soloModoCompleto, sesionActi
       res.status(400).json({ error: 'Partida terminada' });
       return;
     }
-    // Cada ciclo se cierra votando las causas principales y escribiendo los 5 porqués
-    if (!espinaDe(estado).votaciones.some(v => v.ciclo === estado.cicloActual)) {
-      res.status(400).json({ error: 'Antes de avanzar, vota tus causas principales y escribe tus 5 porqués.', requiereVotacion: true });
+    // Cada ciclo se cierra votando las causas principales con un gráfico de respaldo
+    if (!votacionesDe(estado).some(v => v.ciclo === estado.cicloActual)) {
+      res.status(400).json({ error: 'Antes de avanzar, vota tus causas principales.', requiereVotacion: true });
       return;
     }
 
@@ -802,7 +820,6 @@ app.get('/api/partida/dialogos', autenticarJugador, async (req, res) => {
         fase: 'apertura',
         expresion: apertura.expresion,
         lineas: apertura.lineas,
-        pendiente: apertura.pendiente ?? null,
         afirmacion: apertura.afirmacion ?? null,
         respuestas: respuestas.map(r => ({
           texto: r.texto,
@@ -822,7 +839,6 @@ app.get('/api/partida/dialogos', autenticarJugador, async (req, res) => {
             fase: 'segundo',
             expresion: segundo.expresion,
             lineas: segundo.lineas,
-            pendiente: segundo.pendiente ?? null,
             afirmacion: segundo.afirmacion ?? null,
             respuestas: filtrarRespuestas(segundo.respuestas, estadoDialogo).map(r => ({
               texto: r.texto, efecto: r.efecto, credibilidad: r.credibilidad,
@@ -837,7 +853,6 @@ app.get('/api/partida/dialogos', autenticarJugador, async (req, res) => {
             fase: 'tercero',
             expresion: tercero.expresion,
             lineas: tercero.lineas,
-            pendiente: tercero.pendiente ?? null,
             afirmacion: tercero.afirmacion ?? null,
             respuestas: filtrarRespuestas(tercero.respuestas, estadoDialogo).map(r => ({
               texto: r.texto, efecto: r.efecto, credibilidad: r.credibilidad,
@@ -855,7 +870,6 @@ app.get('/api/partida/dialogos', autenticarJugador, async (req, res) => {
             fase: 'reaccion',
             expresion: r.expresion,
             lineas: r.lineas,
-            pendiente: r.pendiente ?? null,
             respuestas: [],
           });
         }
@@ -920,7 +934,7 @@ app.get('/api/sala/testimonios', autenticarJugador, (req, res) => {
   res.json(testimonios(dialogosDe(req)));
 });
 
-app.post('/api/partida/respuesta', autenticarJugador, sesionActiva, async (req, res) => {
+app.post('/api/partida/respuesta', autenticarJugador, sesionActiva, idempotente, async (req, res) => {
   const { nodoId, efecto, personaje } = req.body;
   if (!efecto) {
     res.status(400).json({ error: 'efecto requerido' });
@@ -971,7 +985,6 @@ app.post('/api/partida/respuesta', autenticarJugador, sesionActiva, async (req, 
               fase: 'refutado',
               expresion: refutado.expresion,
               lineas: refutado.lineas,
-              pendiente: refutado.pendiente ?? null,
               respuestas: filtrarRespuestas(refutado.respuestas, estadoDialogo).map(r => ({
                 texto: r.texto, efecto: r.efecto, credibilidad: r.credibilidad,
               })),
@@ -992,7 +1005,6 @@ app.post('/api/partida/respuesta', autenticarJugador, sesionActiva, async (req, 
           fase: 'consejo',
           expresion: consejo.expresion,
           lineas: consejo.lineas,
-          pendiente: consejo.pendiente ?? null,
           respuestas: filtrarRespuestas(consejo.respuestas, estadoDialogo).map(r => ({
             texto: r.texto, efecto: r.efecto, credibilidad: r.credibilidad,
           })),
@@ -1035,7 +1047,7 @@ async function eventosDe(partidaId: string) {
 }
 
 // Eventos que envía el navegador; el ciclo y la hora los pone el servidor
-const EVENTOS_CLIENTE = new Set(['analisis', 'vista', 'proceso_etapa', 'espina_tarjeta', 'evidencia']);
+const EVENTOS_CLIENTE = new Set(['analisis', 'vista']);
 
 app.post('/api/eventos', autenticarJugador, async (req, res) => {
   const { tipo, datos } = req.body ?? {};
@@ -1062,12 +1074,12 @@ app.get('/api/profesor/sesion/:id/linea-tiempo', autenticarProfesor, sesionPropi
       listarJugadoresSesion(sesionId), listarEstadosPartidasSesion(sesionId), obtenerTelemetriaSesion(sesionId),
     ]);
     const tipos = new Set<string>(TIPOS_EVENTO);
+    void partidas;
     res.json(jugadores.map((j: any) => {
-      const partida = partidas.find((p: any) => p.jugador_id === j.id);
       const eventos = telemetria
         .filter((e: any) => e.jugador_id === j.id && tipos.has(e.tipo))
         .map((e: any) => ({ tipo: e.tipo, datos: e.datos ?? {}, momento: e.created_at }));
-      return { id: j.id, nombre: j.nombre, eventos, hitos: evaluarHitos(eventos, espinaDe((partida?.estado ?? {}) as Record<string, unknown>)) };
+      return { id: j.id, nombre: j.nombre, eventos, hitos: evaluarHitos(eventos) };
     }));
   } catch (err) {
     responderError(res, 'Error al obtener la línea de tiempo', err);
@@ -1075,59 +1087,31 @@ app.get('/api/profesor/sesion/:id/linea-tiempo', autenticarProfesor, sesionPropi
 });
 
 // ╔══════════════════════════════════════╗
-// ║     ESPINA DE PESCADO                ║
+// ║     VOTACIÓN DE CAUSAS               ║
 // ╚══════════════════════════════════════╝
 
-// La espina vive dentro del estado de la partida (JSONB); el motor conserva las claves extra
-function espinaDe(estado: Record<string, unknown>): Espina {
-  return (estado['espina'] as Espina | undefined) ?? ESPINA_VACIA;
-}
-
-app.get('/api/partida/espina', autenticarJugador, async (req, res) => {
-  try {
-    const partida = await obtenerPartida((req as RequestJugador).jugador.id);
-    if (!partida) { res.status(404).json({ error: 'Partida no encontrada' }); return; }
-    res.json(espinaDe(partida.estado as Record<string, unknown>));
-  } catch (err) {
-    responderError(res, 'Error al leer la espina de pescado', err);
-  }
-});
-
-app.put('/api/partida/espina', autenticarJugador, sesionActiva, async (req, res) => {
+// Al cierre de cada ciclo el equipo elige hasta 3 causas del catálogo y liga a cada una un gráfico de su Tablero
+app.post('/api/partida/votacion', autenticarJugador, soloModoCompleto, sesionActiva, idempotente, async (req, res) => {
   try {
     const jugador = (req as RequestJugador).jugador;
     const partida = await obtenerPartida(jugador.id);
     if (!partida || partida.fase !== 'jugando') { res.status(400).json({ error: 'Partida no activa' }); return; }
     const estado = partida.estado as Record<string, unknown>;
-    const espina = normalizarEspina(req.body, await listarVerificaciones(partida.id), espinaDe(estado));
-    estado['espina'] = espina;
-    await actualizarPartida(jugador.id, estado as any, partida.estado_dialogo as any);
-    res.json(espina);
-  } catch (err) {
-    responderError(res, 'Error al guardar la espina de pescado', err);
-  }
-});
-
-app.post('/api/partida/votacion', autenticarJugador, soloModoCompleto, sesionActiva, async (req, res) => {
-  try {
-    const jugador = (req as RequestJugador).jugador;
-    const partida = await obtenerPartida(jugador.id);
-    if (!partida || partida.fase !== 'jugando') { res.status(400).json({ error: 'Partida no activa' }); return; }
-    const estado = partida.estado as Record<string, unknown>;
-    const espina = espinaDe(estado);
-    const r = validarVotacion(espina, req.body?.causas, req.body?.porques);
+    const [verificaciones, fila] = await Promise.all([listarVerificaciones(partida.id), obtenerTablero(jugador.id)]);
+    const tablero = fila ? normalizarTablero(fila.contenido, verificaciones) : tableroVacio();
+    const r = validarVotacion(req.body?.causas, tablero.graficos, verificaciones);
     if (!r.ok) { res.status(400).json({ error: r.error }); return; }
     const ciclo = Number(estado['cicloActual']) || 1;
-    estado['espina'] = { ...espina, votaciones: [...espina.votaciones.filter(v => v.ciclo !== ciclo), { ciclo, ...r.votacion }] };
+    estado['votaciones'] = [...votacionesDe(estado).filter(v => v.ciclo !== ciclo), { ciclo, causas: r.causas }];
     await actualizarPartida(jugador.id, estado as any, partida.estado_dialogo as any);
-    await registrarMetodo(partida.id, jugador, 'votacion', { ciclo, causas: r.votacion.causas });
-    res.json(estado['espina']);
+    await registrarMetodo(partida.id, jugador, 'votacion', { ciclo, causas: r.causas.map(c => c.causaId) });
+    res.json({ votaciones: estado['votaciones'] });
   } catch (err) {
     responderError(res, 'Error al guardar la votación', err);
   }
 });
 
-app.post('/api/partida/cierre', autenticarJugador, soloModoCompleto, async (req, res) => {
+app.post('/api/partida/cierre', autenticarJugador, soloModoCompleto, idempotente, async (req, res) => {
 
   try {
     const jugador = (req as RequestJugador).jugador;
@@ -1147,12 +1131,12 @@ app.post('/api/partida/cierre', autenticarJugador, soloModoCompleto, async (req,
 
     const verificaciones = await listarVerificaciones(partida.id);
     const refutaciones = estadoDialogo.refutaciones.size;
-    const metodo = resumirMetodo(await eventosDe(partida.id), espinaDe(estado));
+    const metodo = resumirMetodo(await eventosDe(partida.id));
 
     const desglose = evaluarPartida(
       estado,
       { ...config.kpisIniciales },
-      causasDesdeEspina(espinaDe(estado)),
+      causasVotadas(votacionesDe(estado)),
       verificaciones.length,
       refutaciones,
       metodo.accionesSinVerificar,
@@ -1194,6 +1178,7 @@ app.get('/api/config/acciones', autenticarJugador, (req, res) => {
     costo: a.costo,
     demora: a.demora,
     descripcion: en ? a.descripcion_en ?? a.descripcion : a.descripcion,
+    requiereSucursales: !!(a as { requiereSucursales?: boolean }).requiereSucursales,
   })));
 });
 
@@ -1362,8 +1347,16 @@ app.get('/api/profesor/sesion/:id/exportar', async (req, res) => {
 
 app.get('/api/tablero', autenticarJugador, async (req, res) => {
   try {
-    const fila = await obtenerTablero((req as RequestJugador).jugador.id);
-    res.json(fila ? normalizarTablero(fila.contenido) : tableroVacio());
+    const jugador = (req as RequestJugador).jugador;
+    const fila = await obtenerTablero(jugador.id);
+    if (!fila) { res.json(tableroVacio()); return; }
+    // En modo completo cada gráfico indica qué verificación lo respalda, para la votación de causas
+    let verificaciones: string[] | undefined;
+    if (jugador.config.modo !== 'informativo') {
+      const partida = await obtenerPartida(jugador.id);
+      verificaciones = partida ? await listarVerificaciones(partida.id) : [];
+    }
+    res.json(normalizarTablero(fila.contenido, verificaciones));
   } catch (err) {
     responderError(res, 'Error al cargar el tablero', err);
   }

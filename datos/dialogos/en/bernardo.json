@@ -17,7 +17,6 @@
         "sino": "Before blaming my branches, look at what happens at CrOP too."
       }
     ],
-    "pendiente": "Validate: do data entry and the back office really take the same time? Bernardo only compared the medians, 11 days each.",
     "afirmacion": {
       "id": "medianas_iguales",
       "verificable": true,
@@ -282,7 +281,6 @@
       "I recommend hiring two more reviewers at CrOP. That brings back office time down quickly.",
       "It costs 35 budget units."
     ],
-    "pendiente": "Bernardo’s recommendation: hire two more reviewers at CrOP, 35 units. First, confirm that the delay is in the back office.",
     "respuestas": [
       {
         "texto": "I will consider it.",

@@ -17,7 +17,6 @@
         "sino": "Let me organize training for all the branches. I will coordinate it."
       }
     ],
-    "pendiente": "Validate: Silvia says input errors are the most frequent and proposes training all 18 branches. Check which branches they are concentrated in.",
     "afirmacion": {
       "id": "error_captura_frecuente",
       "verificable": true,
@@ -256,7 +255,6 @@
       "Training for all the branches. It costs 100 units, but it reaches everyone.",
       "Input errors are the most frequent and the easiest to fix with training."
     ],
-    "pendiente": "Silvia’s recommendation: train all 18 branches, 100 units. First, check whether errors are concentrated in a few branches.",
     "respuestas": [
       {
         "texto": "It is too expensive.",

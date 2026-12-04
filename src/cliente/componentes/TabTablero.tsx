@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icono } from './ui/Iconos.js';
 import { useUI } from './ui/Notificaciones.js';
+import { Esqueleto } from './ui/Esqueleto.js';
 import { Grafico, SinValores } from './Graficos.js';
 import { useSesion } from '../i18n.js';
 import { calcular, specInicial } from '../constructor.js';
@@ -16,8 +17,15 @@ import { formatoFecha } from '../analisis.js';
 // Pestaña del participante: tablero editable que se guarda solo
 export function TabTablero({ datos, nombreEquipo, onIrAnalisis }: { datos: DatosJuego; nombreEquipo: string; onIrAnalisis: () => void }) {
   const { t } = useSesion();
-  const { tablero, cargado, error, guardando, errorGuardar } = useTablero();
+  const { avisar } = useUI();
+  const { tablero, cargado, error, guardando, errorGuardar, revertido } = useTablero();
   useEffect(() => { cargarTablero(); }, []);
+  // Si el guardado falló, los gráficos volvieron a lo último guardado: se avisa
+  const revertidoPrevio = useRef(revertido);
+  useEffect(() => {
+    if (revertido > revertidoPrevio.current) avisar('error', t('tablero.revertido'), t('tablero.revertidoAyuda'));
+    revertidoPrevio.current = revertido;
+  }, [revertido]);
 
   if (error) {
     return (
@@ -27,7 +35,7 @@ export function TabTablero({ datos, nombreEquipo, onIrAnalisis }: { datos: Datos
       </div>
     );
   }
-  if (!cargado) return <div style={{ padding: 40, textAlign: 'center' }}><div className="spinner" /></div>;
+  if (!cargado) return <Esqueleto forma="tablero" />;
 
   return (
     <VistaTablero tablero={tablero} datos={datos} nombreEquipo={nombreEquipo} editable onIrAnalisis={onIrAnalisis}
@@ -112,13 +120,13 @@ function TarjetaGrafico({ g, datos, editable, primero, ultimo, onProyectar }: {
   g: GraficoTablero; datos: DatosJuego; editable: boolean; primero: boolean; ultimo: boolean; onProyectar: () => void;
 }) {
   const { t } = useSesion();
-  const { confirmar } = useUI();
+  const { avisarDeshacer } = useUI();
   const ref = useRef<HTMLDivElement>(null);
   const { spec, resultado } = useResultado(g, datos);
 
-  async function eliminar() {
-    const ok = await confirmar({ titulo: t('tablero.eliminarTitulo'), mensaje: t('tablero.eliminarMensaje', { titulo: g.titulo }), textoConfirmar: t('tablero.eliminar'), tono: 'peligro', icono: 'eliminar' });
-    if (ok) accionesTablero.eliminar(g.id);
+  function eliminar() {
+    const deshacer = accionesTablero.eliminar(g.id);
+    avisarDeshacer(t('tablero.quitado', { titulo: g.titulo || t('tablero.sinTitulo') }), deshacer);
   }
 
   return (
@@ -271,7 +279,7 @@ function ImpresionA3({ tablero, datos, nombreEquipo, onTerminar }: { tablero: Ta
   return createPortal(
     <div className="a3-impresion">
       <header className="a3-encabezado">
-        <h1>{t('tablero.a3')} · {nombreEquipo}</h1>
+        <h1>{t('tablero.a3')}: {nombreEquipo}</h1>
         <span>{formatoFecha(Date.now())}</span>
       </header>
       <div className="a3-columnas">

@@ -3,15 +3,14 @@ import { api } from '../api.js';
 import type { LineaParticipante } from '../api.js';
 import { HITOS } from '../../compartido/metodo.js';
 import type { Evento, Hito } from '../../compartido/metodo.js';
-import { RAMAS_6M, ORIGENES } from '../../compartido/espina.js';
 
 const HERRAMIENTAS: Record<string, string> = {
   histograma: 'Histograma', pareto: 'Pareto', diagrama_corrida: 'Corrida', carta_control: 'Gráfica de control',
   dispersion: 'Dispersión', tabla_dinamica: 'Pivote', filtro: 'Filtro', contar: 'Conteo', sumar: 'Suma', estadisticas: 'Estadísticas',
 };
 const VISTAS: Record<string, string> = {
-  datos: 'la pestaña Datos', asesores: 'la Sala de Juntas', espina: 'la espina de pescado', decisiones: 'Decisiones y KPIs',
-  solicitudes: 'la hoja de solicitudes', comentarios: 'los comentarios de clientes', proceso: 'la vista del proceso',
+  datos: 'la pestaña Datos', analisis: 'Análisis', tablero: 'el Tablero', asesores: 'la Sala de Juntas', decisiones: 'las decisiones de la Sala de Juntas',
+  solicitudes: 'la hoja de solicitudes', comentarios: 'los comentarios de clientes',
 };
 const NOMBRE_HITO: Record<Hito, string> = { percibir: 'Percibir', definir: 'Definir', hipotesis: 'Hipótesis', probar: 'Probar', estratificar: 'Estratificar' };
 
@@ -26,11 +25,8 @@ function describir(e: Evento): string {
       return partes.join(', ');
     }
     case 'vista': return `Abrió ${VISTAS[d.vista] ?? d.vista}`;
-    case 'proceso_etapa': return `Revisó la etapa "${d.etapa}" del proceso${d.estrato ? ` (${d.estrato.nombre ?? d.estrato.campo} ${d.estrato.valor})` : ''}`;
-    case 'espina_tarjeta': return `Agregó una causa a la espina: rama ${RAMAS_6M.find(r => r.id === d.rama)?.nombre ?? d.rama}, ${ORIGENES[d.origen as keyof typeof ORIGENES]?.toLowerCase() ?? d.origen}`;
-    case 'evidencia': return `Guardó evidencia: ${HERRAMIENTAS[d.herramienta] ?? d.herramienta} de ${d.columna}${d.verificacionId ? ` (respalda ${d.verificacionId})` : ''}`;
-    case 'acciones': return `Eligió acciones: ${(d.acciones ?? []).map((a: any) => `#${a.accionId} ${a.verificada ? 'con causa verificada' : a.tarjetaId ? 'con causa sin verificar' : 'sin causa ligada'}`).join('; ')}`;
-    case 'votacion': return `Votó ${(d.causas ?? []).length} causas y escribió sus 5 porqués`;
+    case 'acciones': return `Eligió acciones: ${(d.acciones ?? []).map((a: any) => `#${a.accionId} ${a.verificada ? 'con datos que la respaldan' : 'sin datos que la respalden'}`).join('; ')}`;
+    case 'votacion': return `Votó ${(d.causas ?? []).length} ${(d.causas ?? []).length === 1 ? 'causa' : 'causas'}`;
     case 'aviso': return `Betancourt señaló: ${d.texto}`;
     default: return e.tipo;
   }

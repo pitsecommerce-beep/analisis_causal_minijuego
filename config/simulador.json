@@ -12,10 +12,10 @@
     "total": 1000,
     "diagnostico": {
       "total": 300,
-      "ventanaCapturaCuello": 110,
-      "reprocesoDocumental": 90,
-      "fugaAprobadosSinPlastico": 60,
-      "secuenciaTardiaBuro": 40,
+      "retrabajoIntentos": 100,
+      "cuelloCaptura": 80,
+      "errorCapturaPrincipal": 60,
+      "concentracionSucursales": 60,
       "penalizacionCausaEspuria": -40
     },
     "criterio": {
@@ -77,9 +77,9 @@
         "errorCaptura": -0.60
       },
       "requiereSucursales": true,
-      "descripcion": "Entrenamiento intensivo para las sucursales seleccionadas",
+      "descripcion": "Entrenamiento intensivo para hasta 3 sucursales que elijas",
       "nombre_en": "Targeted training in the branches you name",
-      "descripcion_en": "Intensive training for the selected branches"
+      "descripcion_en": "Intensive training for up to 3 branches you choose"
     },
     {
       "id": 3,

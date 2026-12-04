@@ -14,7 +14,6 @@
       },
       "Nobody is following up on them."
     ],
-    "pendiente": "Validate: Diego says there are 142 approved files that never received their card.",
     "afirmacion": {
       "id": "atorados_sin_plastico",
       "verificable": true,
@@ -57,9 +56,8 @@
         "texto": "Three branches, {{top3_a}}, {{top3_b}} and {{top3_c}}, generate {{pct_top3}}% of the errors.",
         "sino": "Two branches, {{top2_a}} and {{top2_b}}, are the ones that generate the most errors."
       },
-      "If we ask them for a checklist, half of the rework goes away."
+      "If we train those branches, a good part of the rework goes away."
     ],
-    "pendiente": "Validate: Diego says branches 110, 676 and 728 generate 40% of the errors. He recommends a checklist for them.",
     "afirmacion": {
       "id": "concentracion_sucursales",
       "verificable": true,
@@ -72,8 +70,8 @@
         "credibilidad": 1
       },
       {
-        "texto": "Let’s put the checklist in place.",
-        "efecto": "aceptar:1",
+        "texto": "Let’s train those three.",
+        "efecto": "aceptar:2",
         "credibilidad": 2
       },
       {
@@ -99,7 +97,6 @@
       "And about the credit bureau: today it is checked at the end, once data entry is complete.",
       "If it were checked at the start, we would not work on files that will be rejected in the end."
     ],
-    "pendiente": "Review: Diego recommends checking the credit bureau at the start of the process, before data entry.",
     "afirmacion": {
       "id": "secuencia_buro",
       "verificable": true,
@@ -235,12 +232,11 @@
       "tipo": "ninguna_accion_de",
       "acciones": [
         1,
-        4,
-        5
+        2
       ]
     },
     "lineas": [
-      "Director, the files without a card are still there, and so are the errors.",
+      "Director, we keep redoing the same files because of data entry errors.",
       "I just wanted to mention it."
     ],
     "respuestas": []
@@ -266,8 +262,7 @@
       "tipo": "multiples_acciones",
       "acciones": [
         1,
-        4,
-        5
+        2
       ],
       "minimo": 2
     },
@@ -287,8 +282,7 @@
       "tipo": "multiples_acciones",
       "acciones": [
         1,
-        4,
-        5
+        2
       ],
       "minimo": 0,
       "maximo": 1
@@ -308,10 +302,9 @@
       "tipo": "pide_consejo"
     },
     "lineas": [
-      "I would do three things: the checklist, checking the bureau at the start and sending cards automatically.",
-      "All three together cost 35 units. Sorry if I am overstepping."
+      "I would start with the checklist and with training the branches that make the most data entry errors.",
+      "The bureau check and the unsent cards help too, but they are not what delays us most. Sorry if I am overstepping."
     ],
-    "pendiente": "Diego’s recommendation: checklist in the branches, bureau check at the start and automatic card shipping, 35 units in total.",
     "respuestas": [
       {
         "texto": "No, that is fine. I will consider it.",
@@ -319,8 +312,8 @@
         "credibilidad": 1
       },
       {
-        "texto": "Let’s do all three.",
-        "efecto": "aceptar_multiple:1,4,5",
+        "texto": "Let’s do those two.",
+        "efecto": "aceptar_multiple:1,2",
         "credibilidad": 2
       }
     ]

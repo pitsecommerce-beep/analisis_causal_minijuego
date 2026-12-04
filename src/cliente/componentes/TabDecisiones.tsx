@@ -1,69 +1,88 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../api.js';
-import { Icono } from './ui/Iconos.js';
 import { useUI } from './ui/Notificaciones.js';
 import { VotacionCiclo } from './VotacionCiclo.js';
 import { AvisoBetancourt } from './Betancourt.js';
-import { useEspina } from '../espina.js';
 import { useSesion } from '../i18n.js';
+import { localeActual } from '../analisis.js';
+import type { Votacion } from '../../compartido/causas.js';
 
 interface Props {
   estado: any;
   onEstadoCambio: (estado: any) => void;
-  onIrEspina?: () => void;
+  sucursales: number[];
+  onIrAnalisis: () => void;
 }
 
-export function TabDecisiones({ estado, onEstadoCambio, onIrEspina }: Props) {
+const MAX_SUCURSALES = 3;
+
+// Decisiones del ciclo dentro de la Sala de Juntas: acciones, compromiso y cierre con la votación de causas
+export function TabDecisiones({ estado, onEstadoCambio, sucursales, onIrAnalisis }: Props) {
   const { t } = useSesion();
   const nombreMetrica = (id: string) => t(`metricas.${id}`);
-  const unidad = (u?: string) => (u === 'dias' ? t('proceso.dias') : u ?? '');
-  const { avisar, confirmar } = useUI();
+  const unidad = (u?: string) => (u === 'dias' ? t('decisiones.dias') : u ?? '');
+  const { avisar, avisarDeshacer, confirmar } = useUI();
   const [acciones, setAcciones] = useState<any[]>([]);
   const [metricas, setMetricas] = useState<any[]>([]);
   const [seleccionadas, setSeleccionadas] = useState<number[]>([]);
+  const [sucursalesPorAccion, setSucursalesPorAccion] = useState<Record<number, number[]>>({});
   const [metricaComp, setMetricaComp] = useState('');
   const [valorComp, setValorComp] = useState('');
+  const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const [cargando, setCargando] = useState(false);
+  const [procesando, setProcesando] = useState<'acciones' | 'compromiso' | 'avanzar' | null>(null);
   const [compromisoDeclarado, setCompromisoDeclarado] = useState(false);
   const [votando, setVotando] = useState(false);
-  const [causaPorAccion, setCausaPorAccion] = useState<Record<number, string>>({});
   const [avisos, setAvisos] = useState<string[]>([]);
-  const espina = useEspina();
-  // Las verificadas primero: son las que sustentan una decisión
-  const causasOrdenadas = [...espina.tarjetas].sort((a, b) => Number(b.estado === 'verificada') - Number(a.estado === 'verificada'));
 
   useEffect(() => {
     Promise.all([api.config.acciones(), api.config.metricas()])
       .then(([a, m]) => { setAcciones(a); setMetricas(m); })
-      .catch(() => {});
+      .catch(() => setError(t('comun.errorCarga')));
   }, []);
 
-  const yaElegidas = (estado?.accionesElegidas ?? []).map((a: any) => a.accionId);
+  const ciclo = estado?.cicloActual ?? 1;
+  const yaElegidas: number[] = (estado?.accionesElegidas ?? []).map((a: any) => a.accionId);
   const presupuesto = estado?.presupuestoDisponible ?? 0;
+  const kpis = estado?.kpis;
+  const ultimoResultado = (estado?.resultadosCiclo ?? []).at(-1);
+  const costoSeleccion = seleccionadas.reduce((s, id) => s + (acciones.find(x => x.id === id)?.costo ?? 0), 0);
+  const nombreAccion = (id: number) => acciones.find(x => x.id === id)?.nombre ?? t('decisiones.accion', { n: id });
 
   function toggleAccion(id: number) {
-    if (yaElegidas.includes(id)) return;
-    setSeleccionadas(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    );
+    if (yaElegidas.includes(id) || procesando) return;
+    if (!seleccionadas.includes(id)) { setSeleccionadas(prev => [...prev, id]); return; }
+    // Quitar no pide confirmación: se avisa con la opción de deshacer
+    const previas = sucursalesPorAccion[id];
+    setSeleccionadas(prev => prev.filter(x => x !== id));
+    setErrores(e => ({ ...e, [`suc-${id}`]: '' }));
+    avisarDeshacer(t('decisiones.quitada', { nombre: nombreAccion(id) }), () => {
+      setSeleccionadas(prev => (prev.includes(id) ? prev : [...prev, id]));
+      if (previas) setSucursalesPorAccion(s => ({ ...s, [id]: previas }));
+    });
   }
 
-  const costoSeleccion = seleccionadas.reduce((s, id) => {
-    const a = acciones.find(x => x.id === id);
-    return s + (a?.costo ?? 0);
-  }, 0);
+  function alternarSucursal(accionId: number, s: number) {
+    setErrores(e => ({ ...e, [`suc-${accionId}`]: '' }));
+    setSucursalesPorAccion(prev => {
+      const actuales = prev[accionId] ?? [];
+      const nuevas = actuales.includes(s) ? actuales.filter(x => x !== s) : actuales.length < MAX_SUCURSALES ? [...actuales, s] : actuales;
+      return { ...prev, [accionId]: nuevas };
+    });
+  }
 
   async function confirmarAcciones() {
-    if (seleccionadas.length === 0) return;
-    const nombres = seleccionadas.map(id => acciones.find(x => x.id === id)?.nombre ?? t('decisiones.accion', { n: id }));
+    if (seleccionadas.length === 0 || procesando) return;
+    const faltan = seleccionadas.filter(id => acciones.find(a => a.id === id)?.requiereSucursales && !(sucursalesPorAccion[id]?.length));
+    if (faltan.length) {
+      setErrores(e => ({ ...e, ...Object.fromEntries(faltan.map(id => [`suc-${id}`, t('decisiones.faltanSucursales', { n: MAX_SUCURSALES })])) }));
+      return;
+    }
     const ok = await confirmar({
       titulo: seleccionadas.length === 1 ? t('decisiones.confirmarTitulo1') : t('decisiones.confirmarTitulo', { n: seleccionadas.length }),
       mensaje: (
         <>
-          <ul style={{ margin: '0 0 10px 18px' }}>
-            {nombres.map(n => <li key={n}>{n}</li>)}
-          </ul>
+          <ul style={{ margin: '0 0 8px 16px' }}>{seleccionadas.map(id => <li key={id}>{nombreAccion(id)}</li>)}</ul>
           {t('decisiones.confirmarMensaje', { costo: costoSeleccion })}
         </>
       ),
@@ -73,258 +92,239 @@ export function TabDecisiones({ estado, onEstadoCambio, onIrEspina }: Props) {
     });
     if (!ok) return;
     setError('');
-    setCargando(true);
+    setProcesando('acciones');
     try {
-      const res = await api.partida.acciones(seleccionadas.map(id => ({ accionId: id, tarjetaId: causaPorAccion[id] || null })));
+      const res = await api.partida.acciones(seleccionadas.map(id => (sucursalesPorAccion[id]?.length ? { accionId: id, sucursales: sucursalesPorAccion[id] } : { accionId: id })));
       onEstadoCambio(res);
       setSeleccionadas([]);
-      setCausaPorAccion({});
+      setSucursalesPorAccion({});
       if (res?.avisos?.length) setAvisos(res.avisos);
       avisar('exito', t('decisiones.confirmadas'), t('decisiones.presupuestoRestante', { n: res?.presupuestoDisponible ?? presupuesto - costoSeleccion }));
     } catch (err: any) {
       setError(String(err?.message ?? '').startsWith('Presupuesto insuficiente') ? t('decisiones.sinPresupuesto') : t('decisiones.error'));
     }
-    setCargando(false);
+    setProcesando(null);
   }
 
   async function declararCompromiso() {
-    if (!metricaComp || !valorComp) return;
+    if (procesando) return;
+    if (!metricaComp) { setErrores(e => ({ ...e, metrica: t('decisiones.faltaMetrica') })); return; }
+    const valor = Number(valorComp.replace(',', '.'));
+    if (valorComp.trim() === '' || !Number.isFinite(valor)) { setErrores(e => ({ ...e, valor: t('decisiones.valorInvalido') })); return; }
     setError('');
+    setProcesando('compromiso');
     try {
-      await api.partida.compromiso(metricaComp, parseFloat(valorComp));
+      await api.partida.compromiso(metricaComp, valor);
       setCompromisoDeclarado(true);
-      avisar('exito', t('decisiones.compromisoDeclarado'), `${nombreMetrica(metricaComp)}: ${valorComp} ${unidad(metricaActual?.unidad)}`.trim());
-    } catch (err: any) {
-      setError(String(err?.message ?? '').startsWith('Presupuesto insuficiente') ? t('decisiones.sinPresupuesto') : t('decisiones.error'));
+    } catch {
+      setError(t('decisiones.error'));
     }
+    setProcesando(null);
   }
 
-  // Antes de avanzar se votan las causas principales y se escriben los 5 porqués
-  function avanzarCiclo() {
-    setVotando(true);
-  }
-
-  async function confirmarAvance() {
+  // Cerrar el ciclo: primero se votan las causas y enseguida avanza
+  async function avanzar(_votaciones: Votacion[]) {
     setVotando(false);
-    const ok = await confirmar({
-      titulo: t('decisiones.avanzarTitulo'),
-      mensaje: seleccionadas.length > 0
-        ? t('decisiones.avanzarDescartar')
-        : t('decisiones.avanzarMensaje'),
-      textoConfirmar: t('decisiones.avanzarCiclo'),
-      tono: 'advertencia',
-      icono: 'avanzar',
-    });
-    if (!ok) return;
-    setCargando(true);
+    setProcesando('avanzar');
     setError('');
     try {
       const res = await api.partida.avanzar();
       onEstadoCambio(res.estado);
       setCompromisoDeclarado(false);
+      setMetricaComp('');
+      setValorComp('');
       setSeleccionadas([]);
-      if (!res.estado?.terminada && res.estado?.fase !== 'finalizada') {
-        avisar('info', t('decisiones.cicloIniciado', { n: res.estado?.cicloActual ?? '' }), t('decisiones.equipoEspera'));
-      }
-    } catch (err: any) {
-      setError(String(err?.message ?? '').startsWith('Presupuesto insuficiente') ? t('decisiones.sinPresupuesto') : t('decisiones.error'));
+    } catch {
+      setError(t('decisiones.error'));
     }
-    setCargando(false);
+    setProcesando(null);
   }
 
   const metricaActual = metricas.find(m => m.id === metricaComp);
-  const kpis = estado?.kpis;
   const valorActual = metricaComp && kpis ? kpis[metricaComp] : null;
+  const hayPendientes = seleccionadas.length > 0;
 
   return (
-    <div>
+    <section className="decisiones" aria-labelledby="decisiones-titulo">
+      <header className="decisiones-cabecera">
+        <h2 id="decisiones-titulo" className="seccion-titulo"><span className="seccion-numero">{ciclo}</span>{t('decisiones.titulo', { n: ciclo })}</h2>
+        <p className="datos-nota">{t('decisiones.ayuda')}</p>
+      </header>
+
+      {ultimoResultado && <ResultadoCiclo r={ultimoResultado} metricas={metricas} nombre={nombreMetrica} unidad={unidad} />}
+
       <div className="grid-2">
         <div>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-            <h3 style={{ color: 'var(--color-primario)', fontSize: 18, fontWeight: 700 }}>
-              {t('decisiones.disponibles')}
-            </h3>
-            <div style={{ fontSize: 13, color: 'var(--color-texto-secundario)' }}>
-              <strong style={{ color: 'var(--color-primario)', fontSize: 16 }}>${presupuesto}</strong>
-              {costoSeleccion > 0 && (
-                <span style={{ color: 'var(--color-advertencia)', marginLeft: 6 }}>
-                  (-${costoSeleccion})
-                </span>
-              )}
-            </div>
+          <div className="decisiones-subtitulo">
+            <h3>{t('decisiones.disponibles')}</h3>
+            <span className="presupuesto">
+              <strong>${presupuesto}</strong>
+              {costoSeleccion > 0 && <span className="presupuesto-gasto"> (-${costoSeleccion})</span>}
+            </span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {acciones.length === 0 && !error && <div className="esq-lista">{Array.from({ length: 5 }, (_, i) => <div key={i} className="esq-linea esq-alta" />)}</div>}
+          <div className="acciones-lista">
             {acciones.map(a => {
               const yaElegida = yaElegidas.includes(a.id);
               const sel = seleccionadas.includes(a.id);
               const noAlcanza = !yaElegida && !sel && a.costo > presupuesto - costoSeleccion;
-
+              const errSuc = errores[`suc-${a.id}`];
               return (
-                <div key={a.id}
-                  role="checkbox"
-                  aria-checked={sel}
-                  aria-disabled={yaElegida || noAlcanza}
-                  tabIndex={yaElegida || noAlcanza ? -1 : 0}
-                  className={`accion-card ${sel ? 'seleccionada' : ''} ${yaElegida || noAlcanza ? 'deshabilitada' : ''}`}
-                  onClick={() => !yaElegida && !noAlcanza && toggleAccion(a.id)}
-                  onKeyDown={e => {
-                    if ((e.key === ' ' || e.key === 'Enter') && !yaElegida && !noAlcanza) {
-                      e.preventDefault();
-                      toggleAccion(a.id);
-                    }
-                  }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-texto)' }}>{a.nombre}</div>
-                      <div style={{ fontSize: 12, color: 'var(--color-texto-secundario)', marginTop: 4, lineHeight: 1.5 }}>
-                        {a.descripcion}
+                <div key={a.id} className={`accion-card ${sel ? 'seleccionada' : ''} ${yaElegida || noAlcanza ? 'deshabilitada' : ''}`}>
+                  <button type="button" className="accion-card-boton" role="checkbox" aria-checked={sel || yaElegida}
+                    disabled={yaElegida || noAlcanza || !!procesando} onClick={() => toggleAccion(a.id)}>
+                    <span className="accion-card-texto">
+                      <span className="accion-nombre">{a.nombre}</span>
+                      <span className="accion-descripcion">{a.descripcion}</span>
+                    </span>
+                    <span className="accion-costo">
+                      <strong>${a.costo}</strong>
+                      <span>{yaElegida ? t('decisiones.yaElegida') : a.demora === 0 ? t('decisiones.inmediata') : a.demora === 1 ? t('decisiones.unCiclo') : t('decisiones.ciclos', { n: a.demora })}</span>
+                    </span>
+                  </button>
+                  {sel && a.requiereSucursales && (
+                    <fieldset className="accion-sucursales" aria-describedby={errSuc ? `suc-err-${a.id}` : undefined}>
+                      <legend className="campo-label">{t('decisiones.sucursales', { n: MAX_SUCURSALES })}</legend>
+                      <div className="chips">
+                        {sucursales.map(s => {
+                          const activa = (sucursalesPorAccion[a.id] ?? []).includes(s);
+                          return (
+                            <button key={s} type="button" className={`chip ${activa ? 'activo' : ''}`} aria-pressed={activa}
+                              disabled={!activa && (sucursalesPorAccion[a.id]?.length ?? 0) >= MAX_SUCURSALES}
+                              onClick={() => alternarSucursal(a.id, s)}>{s}</button>
+                          );
+                        })}
                       </div>
-                    </div>
-                    <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 16 }}>
-                      <div style={{ fontWeight: 700, color: 'var(--color-primario)', fontSize: 16 }}>${a.costo}</div>
-                      <div style={{
-                        fontSize: 11,
-                        color: a.demora === 0 ? 'var(--color-exito)' : 'var(--color-texto-terciario)',
-                        marginTop: 2,
-                      }}>
-                        {a.demora === 0 ? t('decisiones.inmediata') : a.demora === 1 ? t('decisiones.unCiclo') : t('decisiones.ciclos', { n: a.demora })}
-                      </div>
-                    </div>
-                  </div>
-                  {yaElegida && (
-                    <span className="badge badge-exito" style={{ marginTop: 8 }}>{t('decisiones.yaElegida')}</span>
-                  )}
-                  {sel && (
-                    <div className="accion-causa" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                      <label className="campo-label" htmlFor={`causa-${a.id}`}>{t('decisiones.queCausa')}</label>
-                      <select id={`causa-${a.id}`} value={causaPorAccion[a.id] ?? ''}
-                        onChange={e => setCausaPorAccion(c => ({ ...c, [a.id]: e.target.value }))}>
-                        <option value="">{t('decisiones.ninguna')}</option>
-                        {causasOrdenadas.map(c => <option key={c.id} value={c.id}>[{t(`espinaUi.estados.${c.estado}`)}] {c.texto}</option>)}
-                      </select>
-                    </div>
+                      {errSuc && <p id={`suc-err-${a.id}`} className="campo-error">{errSuc}</p>}
+                    </fieldset>
                   )}
                 </div>
               );
             })}
           </div>
-
-          {seleccionadas.length > 0 && (
-            <button className="btn-advertencia" style={{ width: '100%', marginTop: 14, padding: 14, fontSize: 15 }}
-              onClick={confirmarAcciones} disabled={cargando || costoSeleccion > presupuesto}>
-              {seleccionadas.length === 1 ? t('decisiones.confirmar1', { costo: costoSeleccion }) : t('decisiones.confirmarN', { n: seleccionadas.length, costo: costoSeleccion })}
+          {hayPendientes && (
+            <button className="btn-primario btn-bloque" onClick={confirmarAcciones} disabled={!!procesando || costoSeleccion > presupuesto} aria-busy={procesando === 'acciones'}>
+              {procesando === 'acciones' ? t('comun.enviando')
+                : seleccionadas.length === 1 ? t('decisiones.confirmar1', { costo: costoSeleccion }) : t('decisiones.confirmarN', { n: seleccionadas.length, costo: costoSeleccion })}
             </button>
           )}
         </div>
 
         <div>
-          <h3 style={{ marginBottom: 14, color: 'var(--color-primario)', fontSize: 18, fontWeight: 700 }}>
-            {t('decisiones.compromisoTitulo')}
-          </h3>
-          <p style={{ fontSize: 13, color: 'var(--color-texto-secundario)', marginBottom: 14, lineHeight: 1.6 }}>
-            {t('decisiones.compromisoAyuda')}
-          </p>
+          <div className="decisiones-subtitulo"><h3>{t('decisiones.compromisoTitulo')}</h3></div>
+          <p className="datos-nota">{t('decisiones.compromisoAyuda')}</p>
 
           {compromisoDeclarado ? (
-            <div className="tarjeta" style={{
-              background: 'var(--color-exito-suave)',
-              marginBottom: 20,
-              border: '1px solid rgba(26, 122, 76, 0.15)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                <strong style={{ color: 'var(--color-exito)', fontSize: 14 }}>{t('decisiones.compromisoDeclarado')}</strong>
-              </div>
-              <p style={{ fontSize: 14, color: 'var(--color-texto-secundario)' }}>
-                {nombreMetrica(metricaComp)}: <strong style={{ color: 'var(--color-texto)' }}>{valorComp} {unidad(metricaActual?.unidad)}</strong>
-              </p>
+            <div className="tarjeta compromiso-declarado">
+              <strong>{t('decisiones.compromisoDeclarado')}</strong>
+              <p>{nombreMetrica(metricaComp)}: <strong className="cifra">{valorComp} {unidad(metricaActual?.unidad)}</strong></p>
             </div>
           ) : (
-            <div className="tarjeta" style={{ marginBottom: 20 }}>
-              <div style={{ marginBottom: 14 }}>
-                <label className="campo-label" htmlFor="metrica-comp">
-                  {t('decisiones.metrica')}
-                </label>
-                <select id="metrica-comp" value={metricaComp} onChange={e => {
-                  setMetricaComp(e.target.value);
-                  if (kpis && e.target.value) setValorComp(String(kpis[e.target.value] ?? ''));
-                }}>
+            <form className="tarjeta" onSubmit={e => { e.preventDefault(); declararCompromiso(); }} noValidate>
+              <div className="campo">
+                <label className="campo-label" htmlFor="metrica-comp">{t('decisiones.metrica')}</label>
+                <select id="metrica-comp" value={metricaComp} aria-invalid={!!errores['metrica']} aria-describedby={errores['metrica'] ? 'metrica-error' : undefined}
+                  onChange={e => {
+                    setMetricaComp(e.target.value);
+                    setErrores(x => ({ ...x, metrica: '', valor: '' }));
+                    if (kpis && e.target.value) setValorComp(String(kpis[e.target.value] ?? ''));
+                  }}>
                   <option value="">{t('decisiones.selecciona')}</option>
-                  {metricas.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {nombreMetrica(m.id)} · {t('decisiones.actual', { n: `${kpis?.[m.id]?.toFixed?.(1) ?? ''} ${unidad(m.unidad)}`.trim() })}
-                    </option>
-                  ))}
+                  {metricas.map(m => <option key={m.id} value={m.id}>{nombreMetrica(m.id)}</option>)}
                 </select>
+                {errores['metrica'] && <p id="metrica-error" className="campo-error">{errores['metrica']}</p>}
               </div>
               {metricaComp && valorActual != null && (
-                <div style={{ marginBottom: 14 }}>
-                  <label className="campo-label" htmlFor="valor-comp">
-                    {t('decisiones.valorPrometido')}
-                    <span style={{ fontWeight: 400, textTransform: 'none', marginLeft: 6 }}>
-                      {t('decisiones.actual', { n: typeof valorActual === 'number' ? valorActual.toFixed(1) : String(valorActual) })}
-                    </span>
-                  </label>
-                  <input id="valor-comp" type="number" step="0.1" value={valorComp}
-                    onChange={e => setValorComp(e.target.value)} />
+                <div className="campo">
+                  <label className="campo-label" htmlFor="valor-comp">{t('decisiones.valorPrometido')}</label>
+                  <input id="valor-comp" type="number" step="0.1" inputMode="decimal" value={valorComp}
+                    aria-invalid={!!errores['valor']} aria-describedby={errores['valor'] ? 'valor-error' : 'valor-actual'}
+                    onChange={e => { setValorComp(e.target.value); setErrores(x => ({ ...x, valor: '' })); }} />
+                  <p id="valor-actual" className="campo-ayuda">{t('decisiones.actual', { n: `${formato(valorActual)} ${unidad(metricaActual?.unidad)}`.trim() })}</p>
+                  {errores['valor'] && <p id="valor-error" className="campo-error">{errores['valor']}</p>}
                 </div>
               )}
-              <button className="btn-primario" onClick={declararCompromiso}
-                disabled={!metricaComp || !valorComp} style={{ width: '100%' }}>
-                {t('decisiones.declarar')}
+              <button type="submit" className={hayPendientes ? 'btn-fantasma btn-bloque' : 'btn-primario btn-bloque'} disabled={!!procesando} aria-busy={procesando === 'compromiso'}>
+                {procesando === 'compromiso' ? t('comun.enviando') : t('decisiones.declarar')}
               </button>
-            </div>
+            </form>
           )}
 
-          <button className="btn-advertencia" style={{ width: '100%', padding: 16, fontSize: 16, borderRadius: 12 }}
-            onClick={avanzarCiclo} disabled={cargando || !compromisoDeclarado}>
-            {t('decisiones.avanzar')}
-          </button>
+          {compromisoDeclarado && (
+            <>
+              {hayPendientes && <p className="campo-ayuda">{t('decisiones.avanzarDescartar')}</p>}
+              <button className={hayPendientes ? 'btn-fantasma btn-bloque' : 'btn-primario btn-bloque'} onClick={() => setVotando(true)} disabled={!!procesando} aria-busy={procesando === 'avanzar'}>
+                {procesando === 'avanzar' ? t('decisiones.cerrando') : t(ciclo >= 4 ? 'decisiones.cerrarUltimo' : 'decisiones.avanzar')}
+              </button>
+            </>
+          )}
           {avisos.length > 0 && <AvisoBetancourt avisos={avisos} onCerrar={() => setAvisos([])} />}
-          {votando && (
-            <VotacionCiclo ciclo={estado?.cicloActual ?? 1} onCancelar={() => setVotando(false)} onVotado={confirmarAvance}
-              onIrEspina={() => { setVotando(false); onIrEspina?.(); }} />
-          )}
-
-          {estado?.kpis && (
-            <div className="tarjeta" style={{ marginTop: 20 }}>
-              <h4 style={{
-                marginBottom: 12,
-                fontSize: 14,
-                fontWeight: 600,
-                color: 'var(--color-primario)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}>
-                <Icono nombre="grafica" tamano={18} />
-                {t('decisiones.kpis')}
-              </h4>
-              <div style={{ fontSize: 13 }}>
-                {metricas.map(m => (
-                  <div key={m.id} style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '8px 0',
-                    borderBottom: '1px solid var(--color-borde-sutil)',
-                  }}>
-                    <span style={{ color: 'var(--color-texto-secundario)' }}>{nombreMetrica(m.id)}</span>
-                    <strong style={{ color: 'var(--color-texto)' }}>
-                      {kpis?.[m.id]?.toFixed?.(1) ?? '-'} {unidad(m.unidad)}
-                    </strong>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
-      {error && (
-        <div className="alerta-error" role="alert" style={{ marginTop: 14 }}>
-          {error}
-        </div>
+      {votando && (
+        <VotacionCiclo ciclo={ciclo} semilla={estado?.semilla ?? 1} votaciones={estado?.votaciones ?? []}
+          onCancelar={() => setVotando(false)} onVotado={avanzar}
+          onIrAnalisis={() => { setVotando(false); onIrAnalisis(); }} />
       )}
+
+      {error && <div className="alerta-error" role="alert">{error}</div>}
+    </section>
+  );
+}
+
+const formato = (v: unknown) => (typeof v === 'number' ? v.toLocaleString(localeActual(), { maximumFractionDigits: 1 }) : String(v ?? ''));
+
+// KPIs del ciclo que acaba de cerrar: de dónde a dónde se movió cada valor
+function ResultadoCiclo({ r, metricas, nombre, unidad }: { r: any; metricas: any[]; nombre: (id: string) => string; unidad: (u?: string) => string }) {
+  const { t } = useSesion();
+  return (
+    <div className="tarjeta resultado-ciclo" aria-live="polite">
+      <h3 className="decisiones-subtitulo-texto">{t('decisiones.resultadoCiclo', { n: r.ciclo })}</h3>
+      {r.vidaPerdida && r.motivoVidaPerdida && <p className="alerta-advertencia">{r.motivoVidaPerdida}</p>}
+      <dl className="kpi-cambios">
+        {metricas.map(m => {
+          const antes = r.kpisAntes?.[m.id];
+          const despues = r.kpisDespues?.[m.id];
+          if (typeof antes !== 'number' || typeof despues !== 'number') return null;
+          // En todas las métricas bajar es mejorar, salvo la conversión
+          const mejor = m.id === 'conversionPct' ? despues > antes : despues < antes;
+          const estadoCambio = despues === antes ? 'igual' : mejor ? 'mejora' : 'empeora';
+          return (
+            <div key={m.id} className={`kpi-cambio ${estadoCambio}`}>
+              <dt>{nombre(m.id)}</dt>
+              <dd className="kpi-valor">
+                <span className="kpi-antes">{formato(antes)}</span>
+                <span aria-hidden="true"> → </span>
+                <span className="sr-only">{t('decisiones.a')}</span>
+                <NumeroAnimado desde={antes} hasta={despues} /> <span className="kpi-unidad">{unidad(m.unidad)}</span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
     </div>
   );
+}
+
+// Anima el número del valor anterior al nuevo; sin animación si se pidió reducir movimiento
+function NumeroAnimado({ desde, hasta }: { desde: number; hasta: number }) {
+  const [valor, setValor] = useState(desde);
+  const frame = useRef(0);
+  useEffect(() => {
+    const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reducir || desde === hasta) { setValor(hasta); return; }
+    const inicio = performance.now();
+    const duracion = 700;
+    const paso = (ahora: number) => {
+      const p = Math.min(1, (ahora - inicio) / duracion);
+      const suave = 1 - (1 - p) ** 3;
+      setValor(desde + (hasta - desde) * suave);
+      if (p < 1) frame.current = requestAnimationFrame(paso);
+    };
+    frame.current = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(frame.current);
+  }, [desde, hasta]);
+  return <strong className="kpi-despues">{formato(Math.round(valor * 10) / 10)}</strong>;
 }

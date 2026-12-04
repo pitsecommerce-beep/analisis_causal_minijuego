@@ -6,7 +6,7 @@ import { Grafico, SinValores } from './Graficos.js';
 import { FiltrosBarra } from './FiltrosBarra.js';
 import { useSesion } from '../i18n.js';
 import { registrarEvento } from '../eventos.js';
-import { useEspina, agregarEvidencia } from '../espina.js';
+import { verificacionesDe } from '../../compartido/causas.js';
 import {
   ajustarSpec, calcular, columnasDe, CAMPO_EVENTOS, gruposPorDefecto, herramientaDe, MEDIDAS, necesitaCampoMedida,
   specInicial, tablaDatos, tituloSpec, TIPOS, TIPOS_SOLO_SOLICITUDES, TODOS_LOS_EVENTOS, valoresDistintos,
@@ -27,32 +27,23 @@ const BOOLEANAS = new Set(['tieneReproceso', 'rechazoBuroTrasReproceso', 'aproba
 const NO_CATEGORICAS = new Set(['comments', 'comentarioCliente', 'id', 'applicationNum', 'customerNum', 'solicitudNum']);
 const ESTRATOS_PREFERIDOS = ['branchNum', 'sucursalNum', 'state', 'estado', 'mes'];
 
-// Verificaciones del modo completo: qué análisis respalda cada afirmación de los asesores
-const MAPA_VERIFICACIONES: Record<string, { columnas: string[]; herramientas: string[] }> = {
-  medianas_iguales: { columnas: ['ventanaCaptura', 'dateFirstInput', 'dateLastInput'], herramientas: ['histograma', 'carta_control', 'caja', 'pareto'] },
-  errores_captura_interfaz: { columnas: ['comments', 'erroresCaptura'], herramientas: ['pareto', 'tabla_dinamica'] },
-  trabajo_perdido_buro: { columnas: ['creditBureauRunDate', 'creditBureauResult', 'rechazoBuroTrasReproceso'], herramientas: ['pareto', 'tabla_dinamica', 'caja'] },
-  error_captura_frecuente: { columnas: ['comments', 'erroresComentario', 'erroresCaptura'], herramientas: ['pareto', 'tabla_dinamica'] },
-  atorados_sin_plastico: { columnas: ['lastStatus', 'datePlasticSent', 'aprobadaSinTarjeta'], herramientas: ['pareto', 'tabla_dinamica'] },
-  concentracion_sucursales: { columnas: ['branchNum'], herramientas: ['pareto', 'tabla_dinamica', 'caja'] },
-  secuencia_buro: { columnas: ['creditBureauRunDate', 'dateDocsSent', 'diasHastaBuro', 'rechazoBuroTrasReproceso'], herramientas: ['pareto', 'tabla_dinamica', 'histograma', 'caja'] },
-  quejas_reproceso_documental: { columnas: ['categoriaPrimaria', 'categoriaQueja'], herramientas: ['pareto', 'tabla_dinamica'] },
-};
+// Ley de Hick: primero los gráficos básicos; el resto se agrupa
+const TIPOS_BASICOS: TipoGrafico[] = ['pareto', 'histograma', 'dispersion', 'pivote'];
 
 interface Props {
   datos: DatosJuego;
-  // Solo en modo completo: verificaciones y espina de pescado
-  conEspina: boolean;
+  // Solo en modo completo: registra las verificaciones que respaldan las causas
+  conVerificaciones: boolean;
   onAgregarTablero?: (spec: Spec, titulo: string) => void;
   onAnalisis?: (herramienta: string) => void;
 }
 
-export function ConstructorGraficos({ datos, conEspina, onAgregarTablero, onAnalisis }: Props) {
+export function ConstructorGraficos({ datos, conVerificaciones, onAgregarTablero, onAnalisis }: Props) {
   const { t } = useSesion();
   const [spec, setSpec] = useState<Spec>(() => specInicial());
   const [agregado, setAgregado] = useState(false);
   const verificadas = useRef<Set<string> | null>(null);
-  const [registradas, setRegistradas] = useState<string[]>([]);
+  const [masTipos, setMasTipos] = useState(false);
 
   const columnas = spec.tabla === 'solicitudes' ? datos.colsSolicitudes : datos.colsComentarios;
   const filas = spec.tabla === 'solicitudes' ? datos.solicitudes : datos.comentarios;
@@ -95,24 +86,20 @@ export function ConstructorGraficos({ datos, conEspina, onAgregarTablero, onAnal
         filtros: spec.filtros,
       });
       onAnalisis?.(herramienta);
-      if (conEspina) verificar(herramienta, columnasDe(spec));
+      if (conVerificaciones) verificar(herramienta, columnasDe(spec));
     }, 800);
     return () => window.clearTimeout(id);
   }, [spec]);
 
   async function verificar(herramienta: string, cols: string[]) {
     verificadas.current ??= new Set(await api.datos.verificaciones().catch(() => []));
-    setRegistradas([...verificadas.current]);
-    for (const [verifId, regla] of Object.entries(MAPA_VERIFICACIONES)) {
+    for (const verifId of verificacionesDe(herramienta, cols)) {
       if (verificadas.current.has(verifId)) continue;
-      if (regla.herramientas.includes(herramienta) && cols.some(c => regla.columnas.includes(c))) {
-        try {
-          await api.datos.verificar(verifId, herramienta);
-          verificadas.current.add(verifId);
-          setRegistradas([...verificadas.current]);
-          window.dispatchEvent(new CustomEvent(EVENTO_VERIFICACION, { detail: verifId }));
-        } catch { /* la verificación es opcional para el análisis */ }
-      }
+      try {
+        await api.datos.verificar(verifId, herramienta);
+        verificadas.current.add(verifId);
+        window.dispatchEvent(new CustomEvent(EVENTO_VERIFICACION, { detail: verifId }));
+      } catch { /* la verificación es opcional para el análisis */ }
     }
   }
 
@@ -141,7 +128,7 @@ export function ConstructorGraficos({ datos, conEspina, onAgregarTablero, onAnal
         <div className="constructor-campo">
           <span className="campo-label">{t('constructor.tipo')}</span>
           <div className="constructor-tipos">
-            {tipos.map(x => (
+            {tipos.filter(x => TIPOS_BASICOS.includes(x) || masTipos || spec.tipo === x).map(x => (
               <button key={x} className={`constructor-tipo ${spec.tipo === x ? 'activo' : ''}`} onClick={() => cambiar({ tipo: x })}
                 title={t(`graficos.${x}.ayuda`)} aria-pressed={spec.tipo === x}>
                 <Icono nombre={ICONOS[x]} tamano={18} />
@@ -149,6 +136,11 @@ export function ConstructorGraficos({ datos, conEspina, onAgregarTablero, onAnal
               </button>
             ))}
           </div>
+          {tipos.some(x => !TIPOS_BASICOS.includes(x)) && (
+            <button type="button" className="btn-texto btn-sm" aria-expanded={masTipos} onClick={() => setMasTipos(m => !m)}>
+              {t(masTipos ? 'constructor.menosGraficos' : 'constructor.masGraficos')}
+            </button>
+          )}
         </div>
 
         {spec.tipo !== 'pareto_eventos' && spec.tipo !== 'pareto_etapas' && (
@@ -206,7 +198,6 @@ export function ConstructorGraficos({ datos, conEspina, onAgregarTablero, onAnal
             <p className="datos-nota" style={{ margin: 0 }}>{t(`graficos.${spec.tipo}.ayuda`)}</p>
           </div>
           <div className="constructor-acciones">
-            {conEspina && resultado && <AdjuntarEspina resumen={titulo} spec={spec} verificacionId={verificacionDe(spec, registradas)} />}
             {onAgregarTablero && (
               <button className="btn-primario btn-sm" onClick={agregar} disabled={!resultado}>
                 <Icono nombre={agregado ? 'exito' : 'tablero'} tamano={16} />
@@ -240,16 +231,6 @@ export function ConstructorGraficos({ datos, conEspina, onAgregarTablero, onAnal
       </section>
     </div>
   );
-}
-
-// Verificación registrada que respalda este análisis, para adjuntarla como evidencia
-function verificacionDe(spec: Spec, registradas: string[]): string | null {
-  const herramienta = herramientaDe(spec.tipo);
-  const cols = columnasDe(spec);
-  for (const [id, regla] of Object.entries(MAPA_VERIFICACIONES)) {
-    if (registradas.includes(id) && regla.herramientas.includes(herramienta) && cols.some(c => regla.columnas.includes(c))) return id;
-  }
-  return null;
 }
 
 function Campo({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
@@ -384,35 +365,4 @@ function Opciones({ spec, cambiar, ctx, filas, esEventos, aditiva, estratos }: {
   }
   void estratos;
   return elementos.length ? <div className="constructor-opciones">{elementos}</div> : null;
-}
-
-// Guarda el gráfico como evidencia y, si se elige, lo adjunta a una causa de la espina
-function AdjuntarEspina({ resumen, spec, verificacionId }: { resumen: string; spec: Spec; verificacionId: string | null }) {
-  const { t } = useSesion();
-  const espina = useEspina();
-  const [abierto, setAbierto] = useState(false);
-  const [hecho, setHecho] = useState(false);
-  const estrato = spec.estrato || spec.filtros.map(f => `${f.valor}`).join(', ');
-
-  function adjuntar(tarjetaId?: string) {
-    agregarEvidencia({ herramienta: herramientaDe(spec.tipo), hoja: spec.tabla, columna: spec.variable, resumen, estrato: estrato || null, verificacionId }, tarjetaId);
-    setAbierto(false);
-    setHecho(true);
-    window.setTimeout(() => setHecho(false), 2500);
-  }
-
-  return (
-    <div className="adjuntar-espina" data-tour="adjuntar-espina">
-      <button className="btn-fantasma btn-sm" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
-        <Icono nombre={hecho ? 'exito' : 'diagnostico'} tamano={16} />{t('constructor.adjuntarEspina')}
-      </button>
-      {abierto && (
-        <div className="adjuntar-espina-menu" role="menu">
-          <p className="datos-nota" style={{ margin: '0 0 6px' }}>{resumen}</p>
-          {espina.tarjetas.map(x => <button key={x.id} role="menuitem" onClick={() => adjuntar(x.id)}>{x.texto}</button>)}
-          <button role="menuitem" onClick={() => adjuntar()}>{t('espina.sinCausa')}</button>
-        </div>
-      )}
-    </div>
-  );
 }

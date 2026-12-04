@@ -5,10 +5,14 @@ import type { GraficoTablero, SeccionA3, Tablero, TextoA3 } from '../compartido/
 import type { Spec } from './constructor.js';
 
 // Estado del tablero compartido entre el constructor (que agrega) y la pestaña Tablero (que edita).
-// Cada cambio se guarda en el servidor un momento después, para no enviar cada tecla.
-type Estado = { tablero: Tablero; cargado: boolean; error: boolean; guardando: boolean; errorGuardar: boolean };
+// Los cambios se ven de inmediato (actualización optimista) y se guardan en el servidor un momento después,
+// para no enviar cada tecla. Si el guardado falla, los gráficos vuelven a lo último guardado.
+type Estado = { tablero: Tablero; cargado: boolean; error: boolean; guardando: boolean; errorGuardar: boolean; revertido: number };
 
-let estado: Estado = { tablero: tableroVacio(), cargado: false, error: false, guardando: false, errorGuardar: false };
+let estado: Estado = { tablero: tableroVacio(), cargado: false, error: false, guardando: false, errorGuardar: false, revertido: 0 };
+// Último tablero que el servidor confirmó
+let confirmado: Tablero = tableroVacio();
+let enCurso: Promise<void> | null = null;
 const oyentes = new Set<() => void>();
 let temporizador: number | undefined;
 let carga: Promise<void> | null = null;
@@ -20,22 +24,37 @@ function emitir(cambio: Partial<Estado>) {
 
 export function cargarTablero(): Promise<void> {
   carga ??= api.tablero.obtener()
-    .then(t => emitir({ tablero: t, cargado: true, error: false }))
+    .then(t => { confirmado = t; emitir({ tablero: t, cargado: true, error: false }); })
     .catch(() => { carga = null; emitir({ error: true }); });
   return carga;
 }
 
+async function guardar() {
+  const enviado = estado.tablero;
+  emitir({ guardando: true });
+  try {
+    await api.tablero.guardar(enviado);
+    confirmado = enviado;
+    emitir({ guardando: false, errorGuardar: false });
+  } catch {
+    // Se revierten los gráficos (agregar, mover, quitar); los textos se conservan para no perder lo escrito
+    emitir({ guardando: false, errorGuardar: true, tablero: { ...estado.tablero, graficos: confirmado.graficos }, revertido: estado.revertido + 1 });
+  }
+}
+
 function programarGuardado() {
   window.clearTimeout(temporizador);
-  temporizador = window.setTimeout(async () => {
-    emitir({ guardando: true });
-    try {
-      await api.tablero.guardar(estado.tablero);
-      emitir({ guardando: false, errorGuardar: false });
-    } catch {
-      emitir({ guardando: false, errorGuardar: true });
-    }
-  }, 700);
+  temporizador = window.setTimeout(() => { enCurso = guardar().finally(() => { enCurso = null; }); }, 700);
+}
+
+// Guarda de inmediato lo pendiente (por ejemplo, antes de votar)
+export async function guardarAhora(): Promise<void> {
+  if (temporizador !== undefined) {
+    window.clearTimeout(temporizador);
+    temporizador = undefined;
+    if (estado.tablero !== confirmado) await guardar();
+  }
+  await enCurso;
 }
 
 function cambiar(f: (t: Tablero) => Tablero) {
@@ -63,8 +82,19 @@ export const accionesTablero = {
       return { ...t, graficos };
     });
   },
-  eliminar(id: string) {
+  // Devuelve una función para deshacer
+  eliminar(id: string): () => void {
+    const i = estado.tablero.graficos.findIndex(g => g.id === id);
+    const quitado = estado.tablero.graficos[i];
     cambiar(t => ({ ...t, graficos: t.graficos.filter(g => g.id !== id) }));
+    return () => {
+      if (!quitado) return;
+      cambiar(t => {
+        const graficos = [...t.graficos];
+        graficos.splice(Math.min(i, graficos.length), 0, quitado);
+        return { ...t, graficos };
+      });
+    };
   },
   texto(clave: TextoA3, valor: string) {
     cambiar(t => ({ ...t, textos: { ...t.textos, [clave]: valor } }));
