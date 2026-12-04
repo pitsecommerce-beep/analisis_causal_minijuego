@@ -1,7 +1,5 @@
 // Método de Bohn medido por comportamiento: qué hizo el participante y en qué orden.
-import type { Espina } from './espina.js';
-
-export const TIPOS_EVENTO = ['analisis', 'vista', 'proceso_etapa', 'espina_tarjeta', 'evidencia', 'acciones', 'votacion', 'aviso'] as const;
+export const TIPOS_EVENTO = ['analisis', 'vista', 'acciones', 'votacion', 'aviso'] as const;
 export type TipoEvento = typeof TIPOS_EVENTO[number];
 
 export interface Evento {
@@ -13,16 +11,17 @@ export interface Evento {
 
 export interface VinculoAccion {
   accionId: number;
-  tarjetaId: string | null;
-  // Si la causa estaba verificada cuando se eligió la acción
+  // Si alguna causa que ataca la acción estaba respaldada con datos cuando se eligió
   verificada: boolean;
+  // Si la acción ataca la causa raíz del caso
+  raiz?: boolean;
 }
 
 export const HITOS = {
   percibir: 'Percibir: revisó comentarios de clientes o KPIs del ciclo antes de analizar solicitudes',
   definir: 'Definir: hizo un Pareto de errores o quejas',
-  hipotesis: 'Hipótesis: agregó causas a la espina antes de decidir acciones',
-  probar: 'Probar: sus acciones están ligadas a causas verificadas',
+  hipotesis: 'Hipótesis: guardó un gráfico en el Tablero antes de decidir acciones',
+  probar: 'Probar: sus acciones atacan causas que respaldó con datos',
   estratificar: 'Estratificar: repitió un análisis filtrado por un estrato',
 } as const;
 export type Hito = keyof typeof HITOS;
@@ -44,7 +43,7 @@ export function estratificoPorSucursal(eventos: Evento[], antesDe?: string): boo
   return de(eventos, 'analisis').some(e => CAMPOS_SUCURSAL.includes(e.datos['estrato']?.campo) && (!antesDe || e.momento < antesDe));
 }
 
-export function evaluarHitos(eventos: Evento[], espina: Espina): Hitos {
+export function evaluarHitos(eventos: Evento[]): Hitos {
   const analisis = de(eventos, 'analisis');
   const primerSolicitudes = primero(analisis.filter(e => e.datos['hoja'] === 'solicitudes'));
   const percepcion = eventos.filter(e =>
@@ -52,10 +51,8 @@ export function evaluarHitos(eventos: Evento[], espina: Espina): Hitos {
     (e.tipo === 'analisis' && e.datos['hoja'] === 'comentarios'));
   const primeraPercepcion = primero(percepcion);
 
-  const primeraTarjeta = primero(de(eventos, 'espina_tarjeta'));
+  const primerGrafico = primero(analisis.filter(e => e.datos['accion'] === 'tablero'));
   const primerasAcciones = primero(de(eventos, 'acciones'));
-
-  const verificadas = new Set(espina.tarjetas.filter(t => t.estado === 'verificada' && t.evidencias.length > 0).map(t => t.id));
   const vinculos = vinculosDe(eventos);
 
   const clave = (e: Evento) => `${e.datos['hoja']}|${e.datos['herramienta']}|${e.datos['columna']}`;
@@ -64,8 +61,8 @@ export function evaluarHitos(eventos: Evento[], espina: Espina): Hitos {
   return {
     percibir: !!primeraPercepcion && (!primerSolicitudes || primeraPercepcion.momento <= primerSolicitudes.momento),
     definir: analisis.some(e => e.datos['herramienta'] === 'pareto' && COLUMNAS_ERRORES_QUEJAS.includes(e.datos['columna'])),
-    hipotesis: !!primeraTarjeta && (!primerasAcciones || primeraTarjeta.momento < primerasAcciones.momento),
-    probar: vinculos.length > 0 && vinculos.every(v => v.tarjetaId != null && verificadas.has(v.tarjetaId)),
+    hipotesis: !!primerGrafico && (!primerasAcciones || primerGrafico.momento < primerasAcciones.momento),
+    probar: vinculos.length > 0 && vinculos.every(v => v.verificada),
     estratificar: analisis.some(e => e.datos['estrato'] && sinEstrato.has(clave(e))),
   };
 }
@@ -77,10 +74,10 @@ export interface ResumenMetodo {
   herramientas: string[];
 }
 
-export function resumirMetodo(eventos: Evento[], espina: Espina): ResumenMetodo {
+export function resumirMetodo(eventos: Evento[]): ResumenMetodo {
   const acciones = de(eventos, 'acciones');
   return {
-    hitos: evaluarHitos(eventos, espina),
+    hitos: evaluarHitos(eventos),
     accionesSinVerificar: vinculosDe(eventos).filter(v => !v.verificada).length,
     capacitoSinEstratificar: acciones.some(e =>
       (e.datos['acciones'] as VinculoAccion[] ?? []).some(v => v.accionId === ACCION_CAPACITAR_TODAS) && !estratificoPorSucursal(eventos, e.momento)),
@@ -101,8 +98,8 @@ export function avisosPorAcciones(vinculos: VinculoAccion[], nombres: Record<num
   if (sinSustento.length > 0) {
     const lista = sinSustento.map(n => (en ? `“${n}”` : `«${n}»`)).join(', ');
     avisos.push(en
-      ? `You chose ${lista} without linking it to a verified cause. The board expects data-driven decisions: verify the cause in your fishbone before investing.`
-      : `Elegiste ${lista} sin ligarla a una causa verificada. El consejo espera decisiones sustentadas en datos: verifica la causa en tu espina de pescado antes de invertir.`);
+      ? `You chose ${lista} without data that backs the cause it targets. The board expects data-driven decisions: back the cause with a chart in Analysis before investing.`
+      : `Elegiste ${lista} sin datos que respalden la causa que ataca. El consejo espera decisiones sustentadas en datos: respalda la causa con un gráfico en Análisis antes de invertir.`);
   }
   return avisos;
 }

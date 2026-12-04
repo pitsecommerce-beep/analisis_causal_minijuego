@@ -5,6 +5,7 @@ import type { Columna, Fila, Resumen } from './analisis.js';
 import { eventosDe, contarCoincidencias } from '../compartido/expediente.js';
 import type { TipoEvento, Vocabulario } from '../compartido/expediente.js';
 import type { Traductor } from '../compartido/i18n/index.js';
+import { columnasDeSpec, herramientaDeTipo } from '../compartido/causas.js';
 
 export type Tabla = 'solicitudes' | 'comentarios';
 export type TipoGrafico = 'pareto' | 'pareto_eventos' | 'pareto_etapas' | 'pareto_comparativo'
@@ -645,19 +646,10 @@ export function tituloSpec(spec: Spec, ctx: Contexto): string {
 
 // Herramienta con que se registra el análisis, compatible con los hitos del método
 export function herramientaDe(tipo: TipoGrafico): string {
-  switch (tipo) {
-    case 'pareto': case 'pareto_eventos': case 'pareto_etapas': case 'pareto_comparativo': return 'pareto';
-    case 'histograma': return 'histograma';
-    case 'dispersion': return 'dispersion';
-    case 'corrida': return 'diagrama_corrida';
-    case 'control': return 'carta_control';
-    case 'caja': return 'caja';
-    case 'pivote': return 'tabla_dinamica';
-  }
+  return herramientaDeTipo(tipo);
 }
 
 // Columnas que intervienen en un análisis, para las verificaciones del modo completo
 export function columnasDe(spec: Spec): string[] {
-  const variable = spec.tipo === 'pareto_eventos' ? CAMPO_EVENTOS : spec.tipo === 'pareto_etapas' ? 'ventanaCaptura' : spec.variable;
-  return [...new Set([variable, spec.variableY, necesitaCampoMedida(spec.medida) ? spec.campoMedida : '', spec.estrato, ...spec.filtros.map(f => f.campo)].filter(Boolean))];
+  return columnasDeSpec(spec);
 }

@@ -1,5 +1,6 @@
 import type { KPIs } from './kpis.js';
 import { redondear, recalcularDerivados } from './kpis.js';
+import verdadOculta from '../../../datos/R2_verdad_oculta.json' with { type: 'json' };
 
 export interface AccionConfig {
   id: number;
@@ -27,12 +28,14 @@ export interface ResultadoAccion {
   cambios: string[];
 }
 
-const SUCURSALES_FOCO = [110, 676, 728];
-const TOTAL_SUCURSALES = 18;
+// El motor solo corre con la base R2: sus sucursales de foco vienen de la verdad oculta
+export const SUCURSALES_FOCO: number[] = (verdadOculta as { sucursales_foco: number[] }).sucursales_foco;
+export const MAX_SUCURSALES_CAPACITACION = 3;
 
-function fraccionSucursalesCorrectas(nombradas: number[]): number {
+// Efecto completo solo con las 3 sucursales de foco; con otras, proporcional a los aciertos
+export function fraccionSucursalesCorrectas(nombradas: number[]): number {
   if (!nombradas || nombradas.length === 0) return 0;
-  const aciertos = nombradas.filter((s) => SUCURSALES_FOCO.includes(s)).length;
+  const aciertos = new Set(nombradas.slice(0, MAX_SUCURSALES_CAPACITACION).filter((s) => SUCURSALES_FOCO.includes(s))).size;
   return aciertos / SUCURSALES_FOCO.length;
 }
 

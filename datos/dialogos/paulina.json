@@ -9,7 +9,6 @@
       "Hay algo importante: los expedientes que el buró rechaza ya llevaban semanas de trabajo.",
       "Estamos armando expedientes de personas que no califican."
     ],
-    "pendiente": "Validar: Paulina dice que los expedientes rechazados por el buró ya llevaban semanas de trabajo. Revisar cuántos días se pierden.",
     "afirmacion": { "id": "trabajo_perdido_buro", "verificable": true, "veredicto": "cierta" },
     "respuestas": [
       { "texto": "Déjame ver cuántos días se pierden.", "efecto": "abrir_laptop", "credibilidad": 0 },
@@ -161,7 +160,6 @@
       "Sube el puntaje mínimo del score interno. Cuesta 5 unidades y filtra antes a quien no califica.",
       "Se pierden algunos clientes, pero la cartera queda con menos riesgo."
     ],
-    "pendiente": "Recomendación de Paulina: subir el puntaje mínimo del score interno (5 unidades). Ojo: puede bajar la conversión.",
     "respuestas": [
       { "texto": "No quiero perder clientes.", "efecto": "rechazar", "credibilidad": 0 },
       { "texto": "Hazlo.", "efecto": "aceptar:8", "credibilidad": 1 }

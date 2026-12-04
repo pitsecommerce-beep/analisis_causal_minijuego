@@ -82,3 +82,13 @@ export function cargarCombinacion(clave: ClaveDatos): DatosCargados {
 export function cargarDesdeExcel(): TodosLosDatos {
   return Object.fromEntries(CLAVES_DATOS.map((c) => [c, cargarCombinacion(c)])) as TodosLosDatos;
 }
+
+// Las 3 sucursales donde se concentra el error de captura. En R2 vienen de la verdad oculta;
+// en las bases originales se calculan como las 3 con más errores de captura.
+export function sucursalesFoco(datos: DatosCargados): number[] {
+  const foco = (datos.verdadOculta as { sucursales_foco?: number[] }).sucursales_foco;
+  if (Array.isArray(foco) && foco.length) return foco;
+  const porSucursal = new Map<number, number>();
+  for (const s of datos.solicitudes) porSucursal.set(s.branchNum, (porSucursal.get(s.branchNum) ?? 0) + s.erroresCaptura);
+  return [...porSucursal.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 3).map(([s]) => s);
+}

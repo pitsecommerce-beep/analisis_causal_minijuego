@@ -9,6 +9,7 @@ import {
 import { formatearKPIs } from '../motor/kpis.js';
 import { evaluarPartida, determinarDesenlace } from '../puntuacion/evaluacion.js';
 import { HITOS } from '../../compartido/metodo.js';
+import { CATALOGO_CAUSAS, CAUSAS_POR_VERIFICACION, causasVotadas } from '../../compartido/causas.js';
 import type { Hito } from '../../compartido/metodo.js';
 import type { AccionConfig } from '../motor/acciones.js';
 import config from '../../../config/simulador.json' with { type: 'json' };
@@ -152,15 +153,14 @@ async function main() {
     console.log('Ahora se evalúa tu desempeño.\n');
 
     const inputCausas = await preguntar(
-      'Causas raíz que declaras (IDs separados por coma):\n' +
-        '  Opciones: ventana_captura_cuello, reproceso_documental, fuga_aprobados_sin_plastico,\n' +
-        '  secuencia_tardia_buro, cultura_organizacional, falta_personal, sistema_legacy\n> '
+      'Causas que declaras, verificadas con datos (IDs separados por coma):\n' +
+        `  Opciones: ${CATALOGO_CAUSAS.map((c) => c.id).join(', ')}\n> `
     );
-    const causas = inputCausas
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((id) => ({ id, nombre: id }));
+    const causas = causasVotadas([{
+      ciclo: 4,
+      causas: inputCausas.split(',').map((s) => s.trim()).filter(Boolean)
+        .map((causaId) => ({ causaId, graficoId: null, verificacionId: Object.keys(CAUSAS_POR_VERIFICACION).find((v) => CAUSAS_POR_VERIFICACION[v]!.includes(causaId)) ?? null })),
+    }]);
 
     const inputVerif = await preguntar('Afirmaciones verificadas (número): ');
     const afirmaciones = parseInt(inputVerif.trim(), 10) || 0;

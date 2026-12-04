@@ -95,3 +95,45 @@ export function soloModoCompleto(req: Request, res: Response, next: NextFunction
   }
   next();
 }
+
+// Idempotencia: el navegador manda una clave por cada acción del participante (Idempotency-Key).
+// Un envío repetido con la misma clave recibe la respuesta del primero en lugar de ejecutarse otra vez.
+const TTL_IDEMPOTENCIA = 10 * 60_000;
+const MAX_IDEMPOTENCIA = 5000;
+const respuestas = new Map<string, { estado: number; cuerpo: unknown; vence: number } | Promise<void>>();
+
+function limpiarIdempotencia(ahora: number) {
+  if (respuestas.size < MAX_IDEMPOTENCIA) return;
+  for (const [k, v] of respuestas) if (!(v instanceof Promise) && v.vence < ahora) respuestas.delete(k);
+}
+
+export async function idempotente(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const clave = req.headers['idempotency-key'];
+  const jugador = (req as RequestJugador).jugador;
+  if (typeof clave !== 'string' || !clave || clave.length > 80 || !jugador) { next(); return; }
+  const k = `${jugador.id}:${req.path}:${clave}`;
+  const ahora = Date.now();
+  limpiarIdempotencia(ahora);
+
+  let previa = respuestas.get(k);
+  // Si el primer envío sigue en curso, se espera a que termine
+  if (previa instanceof Promise) { await previa; previa = respuestas.get(k); }
+  if (previa && !(previa instanceof Promise) && previa.vence >= ahora) {
+    res.setHeader('Idempotent-Replay', 'true');
+    res.status(previa.estado).json(previa.cuerpo);
+    return;
+  }
+
+  let terminar!: () => void;
+  respuestas.set(k, new Promise<void>(r => { terminar = r; }));
+  const json = res.json.bind(res);
+  res.json = (cuerpo: unknown) => {
+    // Los errores del servidor no se guardan: el participante puede reintentar con la misma clave
+    if (res.statusCode < 500) respuestas.set(k, { estado: res.statusCode, cuerpo, vence: Date.now() + TTL_IDEMPOTENCIA });
+    else respuestas.delete(k);
+    terminar();
+    return json(cuerpo);
+  };
+  res.on('close', () => { if (respuestas.get(k) instanceof Promise) { respuestas.delete(k); terminar(); } });
+  next();
+}

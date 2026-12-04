@@ -12,10 +12,10 @@
     "total": 1000,
     "diagnostico": {
       "total": 300,
-      "ventanaCapturaCuello": 110,
-      "reprocesoDocumental": 90,
-      "fugaAprobadosSinPlastico": 60,
-      "secuenciaTardiaBuro": 40,
+      "retrabajoIntentos": 100,
+      "cuelloCaptura": 80,
+      "errorCapturaPrincipal": 60,
+      "concentracionSucursales": 60,
       "penalizacionCausaEspuria": -40
     },
     "criterio": {

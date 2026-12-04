@@ -9,7 +9,6 @@
       "El problema es el sistema. {{fraccion_captura}} de los errores son de captura; lo puedes comprobar en dos minutos.",
       "El sistema C.R.A.S.S. tiene 14 años. Ya se lo había dicho a quien estaba antes que tú."
     ],
-    "pendiente": "Validar: Óscar dice que la mitad de los errores son de captura y que la causa es el sistema C.R.A.S.S.",
     "afirmacion": { "id": "errores_captura_interfaz", "verificable": true, "veredicto": "parcialmente_cierta" },
     "respuestas": [
       { "texto": "Déjame revisar los datos.", "efecto": "abrir_laptop", "credibilidad": 0 },
@@ -151,7 +150,6 @@
       "Si me dejas reemplazar el C.R.A.S.S., en cuatro ciclos se acaban los errores del sistema.",
       "Cuesta 100 unidades, todo el presupuesto, pero resuelve el problema de fondo."
     ],
-    "pendiente": "Recomendación de Óscar: reemplazar el sistema C.R.A.S.S. (100 unidades, todo el presupuesto). Antes, confirmar que el sistema es la causa de los errores.",
     "respuestas": [
       { "texto": "Es demasiado caro.", "efecto": "rechazar", "credibilidad": 0 },
       { "texto": "Adelante.", "efecto": "aceptar:10", "credibilidad": 1 }
