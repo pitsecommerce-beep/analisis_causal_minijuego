@@ -50,7 +50,6 @@ export type NombreIcono =
   | 'bajar'
   | 'mas'
   | 'calculada'
-  | 'caso'
   | 'imagen';
 
 const TRAZOS: Record<NombreIcono, ReactNode> = {
@@ -148,13 +147,7 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
       <path d="m20 13-6 6" />
     </>
   ),
-  caso: (
-    <>
-      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-      <path d="M8 7h8" />
-      <path d="M8 11h6" />
-    </>
-  ),
+
   imagen: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="2" />

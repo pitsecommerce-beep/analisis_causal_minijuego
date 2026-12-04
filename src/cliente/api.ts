@@ -1,6 +1,6 @@
 import type { Tablero } from '../compartido/tablero.js';
 import type { ConfigSesion } from '../compartido/configuracion.js';
-import type { Espina } from '../compartido/espina.js';
+import type { CausaVotada, Votacion } from '../compartido/causas.js';
 import type { Evento, Hitos } from '../compartido/metodo.js';
 
 export interface LineaParticipante { id: string; nombre: string; eventos: Evento[]; hitos: Hitos }
@@ -9,8 +9,14 @@ const BASE = '/api';
 export const EVENTO_SESION_FINALIZADA = 'sesion-finalizada';
 export const EVENTO_VERIFICACION = 'verificacion-registrada';
 
-function headers(): Record<string, string> {
+// Clave única por acción del participante: si el envío se repite, el servidor no la ejecuta dos veces
+export function claveIdempotencia(): string {
+  try { return crypto.randomUUID(); } catch { return `${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+}
+
+function headers(clave?: string): Record<string, string> {
   const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (clave) h['Idempotency-Key'] = clave;
   const token = localStorage.getItem('token');
   if (token) h['Authorization'] = `Bearer ${token}`;
   return h;
@@ -54,15 +60,15 @@ async function descargarArchivo(path: string): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function request<T>(method: string, path: string, body?: unknown, reintento = false): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, reintento = false, clave?: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: headers(),
+    headers: headers(clave),
     body: body ? JSON.stringify(body) : null,
   });
   const esAcceso = path === '/profesor/login' || path === '/profesor/registrar';
   if (res.status === 401 && !reintento && !esAcceso && localStorage.getItem('tipoAuth') === 'profesor') {
-    if (await renovarTokenProfesor()) return request<T>(method, path, body, true);
+    if (await renovarTokenProfesor()) return request<T>(method, path, body, true, clave);
     // Sin forma de renovar: se pide iniciar sesión de nuevo
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
@@ -77,9 +83,17 @@ async function request<T>(method: string, path: string, body?: unknown, reintent
   }
   // Avisa a la pantalla de juego para que muestre el cierre en cuanto el servidor rechaza una jugada
   if (data?.sesionFinalizada) window.dispatchEvent(new Event(EVENTO_SESION_FINALIZADA));
-  if (!res.ok) throw new Error(data?.error ?? 'Error desconocido');
+  if (!res.ok) throw new ErrorApi(data?.error ?? 'Error desconocido', res.status, data?.campo);
   return data as T;
 }
+
+// Error con el campo del formulario que lo causó, para mostrarlo junto al campo
+export class ErrorApi extends Error {
+  constructor(mensaje: string, readonly estado: number, readonly campo?: string) { super(mensaje); }
+}
+
+// Envío de una acción del participante con su clave de idempotencia
+const accion = <T>(path: string, body: unknown = {}) => request<T>('POST', path, body, false, claveIdempotencia());
 
 export const api = {
   profesor: {
@@ -116,18 +130,13 @@ export const api = {
   partida: {
     iniciar: () => request<any>('POST', '/partida/iniciar'),
     estado: () => request<any>('GET', '/partida'),
-    acciones: (acciones: { accionId: number; tarjetaId?: string | null }[]) =>
-      request<any>('POST', '/partida/acciones', { acciones }),
-    compromiso: (metrica: string, valorPrometido: number) =>
-      request<any>('POST', '/partida/compromiso', { metrica, valorPrometido }),
-    avanzar: () => request<any>('POST', '/partida/avanzar'),
+    acciones: (acciones: { accionId: number; sucursales?: number[] }[]) => accion<any>('/partida/acciones', { acciones }),
+    compromiso: (metrica: string, valorPrometido: number) => accion<any>('/partida/compromiso', { metrica, valorPrometido }),
+    avanzar: () => accion<any>('/partida/avanzar'),
     dialogos: () => request<any[]>('GET', '/partida/dialogos'),
-    espina: () => request<Espina>('GET', '/partida/espina'),
-    guardarEspina: (espina: Pick<Espina, 'tarjetas' | 'evidencias'>) => request<Espina>('PUT', '/partida/espina', espina),
-    votar: (causas: string[], porques: string[]) => request<Espina>('POST', '/partida/votacion', { causas, porques }),
-    respuesta: (nodoId: string, efecto: string, personaje: string) =>
-      request<any>('POST', '/partida/respuesta', { nodoId, efecto, personaje }),
-    cierre: () => request<any>('POST', '/partida/cierre', {}),
+    votar: (causas: Pick<CausaVotada, 'causaId' | 'graficoId'>[]) => accion<{ votaciones: Votacion[] }>('/partida/votacion', { causas }),
+    respuesta: (nodoId: string, efecto: string, personaje: string) => accion<any>('/partida/respuesta', { nodoId, efecto, personaje }),
+    cierre: () => accion<any>('/partida/cierre'),
   },
   datos: {
     solicitudes: () => request<any[]>('GET', '/datos/solicitudes'),

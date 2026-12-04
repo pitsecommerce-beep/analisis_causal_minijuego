@@ -1,273 +1,152 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useUI } from '../componentes/ui/Notificaciones.js';
-import { Icono } from '../componentes/ui/Iconos.js';
+import { Esqueleto } from '../componentes/ui/Esqueleto.js';
 import { PiePagina } from '../componentes/ui/PiePagina.js';
-import { useEspina, cargarEspina } from '../espina.js';
-import { causasDeTarjeta, ultimaVotacion } from '../../compartido/espina.js';
+import { RamonMedioCuerpo } from '../componentes/Betancourt.js';
+import { CATALOGO_CAUSAS } from '../../compartido/causas.js';
+import { HITOS } from '../../compartido/metodo.js';
+import type { Hito } from '../../compartido/metodo.js';
 import { useSesion } from '../i18n.js';
+import { useTitulo } from '../titulo.js';
 
-const COLORES_DESENLACE: Record<string, { color: string; bg: string }> = {
-  reconversion: { color: '#1a7a4c', bg: '#e6f5ed' },
-  buen_trabajo: { color: '#2563a8', bg: '#e8f2fd' },
-  sobreviviste: { color: '#c8922a', bg: '#fdf6e8' },
-  en_la_mira: { color: '#c0392b', bg: '#fce8e6' },
-  destituido: { color: '#7f1d1d', bg: '#fce8e6' },
+type Tono = 'exito' | 'primario' | 'advertencia' | 'peligro';
+const TONO_DESENLACE: Record<string, Tono> = {
+  reconversion: 'exito', buen_trabajo: 'primario', sobreviviste: 'advertencia', en_la_mira: 'peligro', destituido: 'peligro',
 };
+const DIMENSIONES = [
+  { id: 'diagnostico', max: 300 }, { id: 'criterio', max: 250 }, { id: 'impacto', max: 250 },
+  { id: 'metodo', max: 150 }, { id: 'compromisos', max: 50 }, { id: 'penalizaciones', max: 0 },
+] as const;
 
-const NOMBRES_DIMENSION: Record<string, { nombre: string; color: string }> = {
-  diagnostico: { nombre: 'diagnostico', color: '#2563a8' },
-  criterio: { nombre: 'criterio', color: '#7c3aed' },
-  impacto: { nombre: 'impacto', color: '#059669' },
-  metodo: { nombre: 'metodo', color: '#0891b2' },
-  compromisos: { nombre: 'compromisos', color: '#c8922a' },
-  penalizaciones: { nombre: 'penalizaciones', color: '#c0392b' },
-};
+interface CausaResultado { id: string; tipo: string; verificada: boolean; puntos: number }
 
+// Cierre de la experiencia: desenlace, tres hallazgos clave del equipo y qué faltó, en ese orden.
+// Las causas ya se votaron al cerrar cada ciclo, así que la evaluación se pide al llegar.
 export function Resultados() {
-  const { t: tr } = useSesion();
+  const { t } = useSesion();
   const nav = useNavigate();
-  const { avisar, confirmar } = useUI();
-  const [fase, setFase] = useState<'cierre' | 'resultado'>('cierre');
-  const espina = useEspina();
-  const votacion = ultimaVotacion(espina);
-  const votadas = (votacion?.causas ?? []).map(id => espina.tarjetas.find(t => t.id === id)).filter(t => t != null);
-  const [cargando, setCargando] = useState(false);
+  const { confirmar } = useUI();
   const [resultado, setResultado] = useState<any>(null);
-  const [errorCierre, setErrorCierre] = useState('');
+  const [error, setError] = useState(false);
+  useTitulo(t('titulos.resultados'));
 
+  const evaluar = useCallback(async () => {
+    setError(false);
+    try {
+      setResultado(await api.partida.cierre());
+    } catch {
+      setError(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (!localStorage.getItem('token')) { nav('/unirse'); return; }
-    cargarEspina();
+    evaluar();
   }, []);
 
-  async function enviarCierre() {
-    const ok = await confirmar({
-      titulo: tr('resultados.enviarTitulo'),
-      mensaje: tr('resultados.enviarMensaje'),
-      textoConfirmar: tr('resultados.enviarConfirmar'),
-      tono: 'advertencia',
-      icono: 'enviar',
-    });
-    if (!ok) return;
-    setCargando(true);
-    setErrorCierre('');
-    try {
-      const res = await api.partida.cierre();
-      setResultado(res);
-      setFase('resultado');
-      avisar('exito', tr('resultados.enviado'), tr('resultados.listo'));
-    } catch (err: any) {
-      setErrorCierre(tr('resultados.errorCierre'));
-      void err;
-    }
-    setCargando(false);
-  }
-
   async function salir() {
-    const ok = await confirmar({
-      titulo: tr('juego.salirTitulo'),
-      mensaje: tr('resultados.salirMensaje'),
-      textoConfirmar: tr('juego.salir'),
-      icono: 'salir',
-    });
+    const ok = await confirmar({ titulo: t('juego.salirTitulo'), mensaje: t('resultados.salirMensaje'), textoConfirmar: t('juego.salir'), icono: 'salir' });
     if (!ok) return;
     localStorage.clear();
     nav('/unirse');
   }
 
-  if (fase === 'cierre') {
+  if (!resultado) {
     return (
       <div className="pagina">
-      <main className="pagina-contenido" style={{
-        background: 'var(--color-fondo)',
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'center',
-        padding: '40px 20px',
-      }}>
-        <div style={{ maxWidth: 640, width: '100%' }}>
-          <div style={{ textAlign: 'center', marginBottom: 28 }}>
-            <div className="icono-insignia icono-insignia-primario icono-insignia-lg" style={{ marginBottom: 16 }}>
-              <Icono nombre="diagnostico" tamano={26} grosor={1.8} />
+        <main className="pagina-contenido resultados">
+          {error ? (
+            <div className="alerta-error" role="alert">
+              {t('resultados.errorCierre')}
+              <button className="btn-fantasma btn-sm" onClick={evaluar}>{t('comun.reintentar')}</button>
             </div>
-            <h2 style={{ color: 'var(--color-primario)', fontSize: 22, fontWeight: 700 }}>
-              {tr('resultados.cierreTitulo')}
-            </h2>
-            <p style={{ color: 'var(--color-texto-secundario)', fontSize: 14, marginTop: 6 }}>
-              {tr('resultados.cierreAyuda')}
-            </p>
-          </div>
-
-          <div className="tarjeta" style={{ marginBottom: 16 }}>
-            <h4 style={{ marginBottom: 6, fontSize: 15, fontWeight: 600 }}>
-              {tr('resultados.diagnostico', { n: votacion?.ciclo ?? '' })}
-            </h4>
-            <p className="datos-nota" style={{ marginTop: 0 }}>
-              {tr('resultados.diagnosticoAyuda')}
-            </p>
-            {votadas.length === 0 ? (
-              <p style={{ fontSize: 14, color: 'var(--color-texto-secundario)' }}>{tr('resultados.sinVotos')}</p>
-            ) : (
-              <ul className="votacion-causas">
-                {votadas.map(t => {
-                  const respaldo = causasDeTarjeta(espina, t).length > 0;
-                  return (
-                    <li key={t.id}>
-                      <label style={{ cursor: 'default' }}>
-                        <span>{t.texto}</span>
-                        <span className={`badge ${t.estado === 'verificada' ? 'badge-exito' : 'badge-advertencia'}`}>
-                          {t.estado === 'verificada' && !respaldo ? tr('resultados.sinRespaldo') : tr(`espinaUi.estados.${t.estado}`)}
-                        </span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {votacion && (
-              <ol style={{ margin: '14px 0 0', paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: 'var(--color-texto-secundario)' }}>
-                {votacion.porques.map((p, i) => <li key={i}>{p}</li>)}
-              </ol>
-            )}
-          </div>
-
-          <p className="datos-nota" style={{ marginBottom: 20 }}>
-            {tr('resultados.metodo')}
-          </p>
-
-          {errorCierre && (
-            <div className="alerta-error" role="alert" style={{ marginBottom: 12 }}>
-              {errorCierre}
-            </div>
+          ) : (
+            <>
+              <p className="datos-nota" role="status">{t('resultados.evaluando')}</p>
+              <Esqueleto forma="resultados" />
+            </>
           )}
-
-          <button className="btn-advertencia" style={{ width: '100%', padding: 16, fontSize: 16, borderRadius: 12 }}
-            onClick={enviarCierre} disabled={cargando}>
-            {cargando ? tr('resultados.evaluando') : tr('resultados.verResultado')}
-          </button>
-        </div>
-      </main>
-      <PiePagina />
+        </main>
+        <PiePagina />
       </div>
     );
   }
 
-  if (!resultado) return null;
-
   const { desglose, desenlace, ramonCierre } = resultado;
-  const theme = COLORES_DESENLACE[desenlace.id] ?? { color: 'var(--color-primario)', bg: 'var(--color-primario-suave)' };
+  const tono = TONO_DESENLACE[desenlace.id] ?? 'primario';
+  const causas: CausaResultado[] = desglose.causas ?? [];
+  const hallazgos = [...causas.filter(c => c.tipo === 'raiz' && c.verificada), ...causas.filter(c => c.tipo === 'secundaria' && c.verificada)].slice(0, 3);
+  const respaldadas = new Set(causas.filter(c => c.verificada).map(c => c.id));
+  const raicesFaltantes = CATALOGO_CAUSAS.filter(c => c.tipo === 'raiz' && !respaldadas.has(c.id));
+  const espurias = causas.filter(c => c.tipo === 'espuria');
+  const hitosFaltantes = (Object.keys(HITOS) as Hito[]).filter(h => desglose.hitos && !desglose.hitos[h]);
+  const nadaFalto = raicesFaltantes.length === 0 && espurias.length === 0 && hitosFaltantes.length === 0;
 
   return (
-    <div className="pagina transicion-pagina">
-    <main className="pagina-contenido" style={{
-      background: 'var(--color-fondo)',
-      padding: '40px 20px',
-    }}>
-      <div style={{ maxWidth: 640, margin: '0 auto' }}>
-        <div className="tarjeta" style={{
-          textAlign: 'center',
-          marginBottom: 20,
-          background: theme.bg,
-          border: `1px solid ${theme.color}20`,
-        }}>
-          <p style={{
-            fontSize: 12,
-            fontWeight: 600,
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            color: theme.color,
-            marginBottom: 8,
-          }}>
-            {tr('resultados.final')}
-          </p>
-          <h1 style={{ color: theme.color, fontSize: 26, fontWeight: 700, marginBottom: 8 }}>
-            {tr(`resultados.desenlaces.${desenlace.id}`)}
-          </h1>
-          <p style={{ fontSize: 52, fontWeight: 800, color: theme.color, margin: '8px 0 4px' }}>
-            {desglose.total}
-          </p>
-          <p style={{ fontSize: 14, color: `${theme.color}99` }}>{tr('resultados.dePuntos')}</p>
-        </div>
+    <div className="pagina">
+      <main className="pagina-contenido resultados">
+        <section className={`tarjeta desenlace desenlace-${tono}`} aria-labelledby="desenlace-titulo">
+          <p className="desenlace-etiqueta">{t('resultados.final')}</p>
+          <h1 id="desenlace-titulo">{t(`resultados.desenlaces.${desenlace.id}`)}</h1>
+          <p className="desenlace-puntos"><strong>{desglose.total}</strong> <span>{t('resultados.dePuntos')}</span></p>
+        </section>
 
         {ramonCierre && (
-          <div className="tarjeta" style={{ marginBottom: 20, borderLeft: `4px solid ${theme.color}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                width: 28, height: 28, borderRadius: 8,
-                background: '#0f2b4a', color: '#fff', fontSize: 14, fontWeight: 700,
-              }}>R</span>
-              <strong style={{ color: 'var(--color-primario)', fontSize: 14 }}>{tr('resultados.ramon')}</strong>
+          <section className="tarjeta ramon-cierre">
+            <RamonMedioCuerpo animo={tono === 'exito' ? 'feliz' : tono === 'peligro' ? 'enojado' : 'neutral'} />
+            <div>
+              <strong className="ramon-nombre">{t('resultados.ramon')}</strong>
+              {ramonCierre.lineas.map((l: string, i: number) => <p key={i}>{l}</p>)}
             </div>
-            <div className="dialogo-burbuja" style={{ maxWidth: '100%' }}>
-              {ramonCierre.lineas.map((l: string, i: number) => (
-                <p key={i} style={{ marginBottom: i < ramonCierre.lineas.length - 1 ? 8 : 0 }}>{l}</p>
-              ))}
-            </div>
-          </div>
+          </section>
         )}
 
-        <div className="tarjeta" style={{ marginBottom: 16 }}>
-          <h3 style={{ marginBottom: 20, color: 'var(--color-primario)', fontSize: 16, fontWeight: 600 }}>
-            {tr('resultados.desglose')}
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {(['diagnostico', 'criterio', 'impacto', 'metodo', 'compromisos', 'penalizaciones'] as const).map(dim => {
-              const valor = desglose[dim] as number;
-              const maxDim = dim === 'penalizaciones' ? 0 : dim === 'compromisos' ? 50 : 250;
-              const esPenalizacion = dim === 'penalizaciones';
-              const pct = esPenalizacion ? 0 : maxDim > 0 ? Math.min(100, (valor / maxDim) * 100) : 0;
-              const info = NOMBRES_DIMENSION[dim]!;
+        <section className="tarjeta" aria-labelledby="hallazgos-titulo">
+          <h2 id="hallazgos-titulo" className="seccion-titulo"><span className="seccion-numero">1</span>{t('resultados.hallazgosTitulo')}</h2>
+          {hallazgos.length === 0 ? <p className="datos-nota">{t('resultados.sinHallazgos')}</p> : (
+            <ol className="hallazgos">
+              {hallazgos.map(c => (
+                <li key={c.id}>
+                  <span>{t(`votacion.causas.${c.id}`)}</span>
+                  <span className="hallazgo-tipo">{t(c.tipo === 'raiz' ? 'resultados.hallazgoRaiz' : 'resultados.hallazgoAdicional')}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
+        <section className="tarjeta" aria-labelledby="falto-titulo">
+          <h2 id="falto-titulo" className="seccion-titulo"><span className="seccion-numero">2</span>{t('resultados.faltoTitulo')}</h2>
+          {nadaFalto ? <p className="datos-nota">{t('resultados.nadaFalto')}</p> : (
+            <ul className="falto">
+              {raicesFaltantes.map(c => <li key={c.id}><span className="falto-tipo">{t('resultados.faltoCausa')}</span>{t(`votacion.causas.${c.id}`)}</li>)}
+              {espurias.map(c => <li key={c.id}><span className="falto-tipo">{t('resultados.faltoEspuria')}</span>{t(`votacion.causas.${c.id}`)}</li>)}
+              {hitosFaltantes.map(h => <li key={h}><span className="falto-tipo">{t('resultados.faltoMetodo')}</span>{t(`resultados.hitos.${h}`)}</li>)}
+            </ul>
+          )}
+        </section>
+
+        <details className="tarjeta desglose">
+          <summary>{t('resultados.desglose')}</summary>
+          <dl>
+            {DIMENSIONES.map(({ id, max }) => {
+              const valor = desglose[id] as number;
               return (
-                <div key={dim}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 6, alignItems: 'center' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{
-                        display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-                        background: info.color, flexShrink: 0,
-                      }} />
-                      {tr(`resultados.dimensiones.${info.nombre}`)}
-                    </span>
-                    <strong style={{
-                      color: esPenalizacion && valor < 0 ? 'var(--color-peligro)' : 'var(--color-texto)',
-                      fontSize: 15,
-                    }}>
-                      {valor}
-                    </strong>
-                  </div>
-                  {!esPenalizacion && (
-                    <div className="barra-resultado">
-                      <div
-                        className="barra-resultado-relleno"
-                        style={{
-                          width: `${pct}%`,
-                          background: pct >= 70
-                            ? 'linear-gradient(90deg, var(--color-exito), #2ecc71)'
-                            : pct >= 40
-                              ? 'linear-gradient(90deg, var(--color-primario), var(--color-primario-claro))'
-                              : 'linear-gradient(90deg, var(--color-advertencia), #e67e22)',
-                        }}
-                      />
-                    </div>
-                  )}
+                <div key={id} className="desglose-fila">
+                  <dt>{t(`resultados.dimensiones.${id}`)}</dt>
+                  <dd className={id === 'penalizaciones' && valor < 0 ? 'negativo' : ''}>{valor}{max > 0 && <span className="desglose-max"> / {max}</span>}</dd>
+                  {max > 0 && <div className="barra-resultado" aria-hidden="true"><div className="barra-resultado-relleno" style={{ width: `${Math.min(100, Math.max(0, (valor / max) * 100))}%` }} /></div>}
                 </div>
               );
             })}
-          </div>
-        </div>
+          </dl>
+        </details>
 
-
-        <button className="btn-primario" style={{ width: '100%', padding: 16, fontSize: 16, borderRadius: 12 }}
-          onClick={salir}>
-          {tr('resultados.salir')}
-        </button>
-      </div>
-    </main>
-    <PiePagina />
+        <button className="btn-primario btn-bloque" onClick={salir}>{t('resultados.salir')}</button>
+      </main>
+      <PiePagina />
     </div>
   );
 }

@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, EVENTO_SESION_FINALIZADA, EVENTO_VERIFICACION } from '../api.js';
+import { api, EVENTO_SESION_FINALIZADA } from '../api.js';
 import { useSondeo } from '../sondeo.js';
 import { TabDatos } from '../componentes/TabDatos.js';
 import { ConstructorGraficos } from '../componentes/ConstructorGraficos.js';
 import { TabTablero } from '../componentes/TabTablero.js';
-import { VistaCaso } from '../componentes/VistaCaso.js';
 import { accionesTablero } from '../tablero.js';
 import { useDatos } from '../datos.js';
 import { useSesion } from '../i18n.js';
@@ -19,15 +18,14 @@ import type { NombreIcono } from '../componentes/ui/Iconos.js';
 import { PiePagina } from '../componentes/ui/PiePagina.js';
 import { SalaEspera } from '../componentes/SalaEspera.js';
 import { Onboarding } from '../componentes/Onboarding.js';
-import { Pendientes, estaResuelto } from '../componentes/Pendientes.js';
-import { usePendientes } from '../pendientes.js';
-import { TabEspina } from '../componentes/TabEspina.js';
-import { cargarEspina, fijarCicloEspina } from '../espina.js';
+import { AyudaContextual } from '../componentes/AyudaContextual.js';
+import { Esqueleto } from '../componentes/ui/Esqueleto.js';
 import { registrarEvento } from '../eventos.js';
+import { useTitulo } from '../titulo.js';
 import type { PasoRecorrido } from '../componentes/Onboarding.js';
-import { DICCIONARIOS, LOCALES } from '../../compartido/i18n/index.js';
+import { DICCIONARIOS } from '../../compartido/i18n/index.js';
 
-type Vista = 'caso' | 'datos' | 'analisis' | 'tablero' | 'asesores' | 'espina' | 'decisiones';
+export type Vista = 'datos' | 'analisis' | 'tablero' | 'asesores';
 
 const INTERVALO_ESPERA = 4000;
 const INTERVALO_LATIDO = 15000;
@@ -41,30 +39,21 @@ function onboardingVisto(): boolean {
   try { return localStorage.getItem(CLAVE_ONBOARDING) === '1'; } catch { return false; }
 }
 
-// En modo informativo no hay juego: solo consulta, análisis y tablero
-const TABS_INFORMATIVO: { id: Vista; icono: NombreIcono }[] = [
-  { id: 'caso', icono: 'caso' },
-  { id: 'datos', icono: 'tabla' },
-  { id: 'analisis', icono: 'grafica' },
-  { id: 'tablero', icono: 'tablero' },
-  { id: 'asesores', icono: 'mensajes' },
-];
-
+// Las mismas pestañas en los dos modos; en el informativo la Sala de Juntas es de solo lectura
 const TABS: { id: Vista; icono: NombreIcono }[] = [
   { id: 'datos', icono: 'tabla' },
   { id: 'analisis', icono: 'grafica' },
   { id: 'tablero', icono: 'tablero' },
   { id: 'asesores', icono: 'mensajes' },
-  { id: 'espina', icono: 'diagnostico' },
-  { id: 'decisiones', icono: 'decisiones' },
 ];
+const VISTAS_ANCHAS: Vista[] = ['datos', 'analisis', 'tablero'];
 
 export function Juego() {
   const nav = useNavigate();
   const { confirmar, avisar } = useUI();
   const [estado, setEstado] = useState<any>(null);
   // El simulador recibe al participante en la Sala de Juntas, con su equipo
-  const [vista, setVista] = useState<Vista>(() => (leerModo() === 'informativo' ? 'caso' : 'asesores'));
+  const [vista, setVista] = useState<Vista>(() => (leerModo() === 'informativo' ? 'datos' : 'asesores'));
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [herramientasUsadas, setHerramientasUsadas] = useState<string[]>([]);
@@ -72,9 +61,7 @@ export function Juego() {
   const [mostrarConsentimiento, setMostrarConsentimiento] = useState(false);
   const [esperando, setEsperando] = useState(false);
   const [sesionFinalizada, setSesionFinalizada] = useState(false);
-  const [mostrarPendientes, setMostrarPendientes] = useState(false);
-  const [verificadas, setVerificadas] = useState<string[]>([]);
-  const pendientes = usePendientes();
+  const [mostrarAyuda, setMostrarAyuda] = useState(false);
   const { fijarConfig, config, t: tr } = useSesion();
   const informativo = config.modo === 'informativo';
   const { datos, error: errorDatos, reintentar: reintentarDatos } = useDatos();
@@ -99,7 +86,7 @@ export function Juego() {
       setInfoExp(info);
       if (info.config) {
         fijarConfig(info.config);
-        if (info.config.modo === 'informativo') setVista('caso');
+        if (info.config.modo === 'informativo') setVista('datos');
       }
 
       if (info.modoExperimento && !info.consentimiento) {
@@ -162,69 +149,30 @@ export function Juego() {
   }, INTERVALO_LATIDO, !!estado && !sesionFinalizada);
 
   useEffect(() => {
-    if (estado) cargarEspina();
-  }, [!!estado]);
-  useEffect(() => { fijarCicloEspina(estado?.cicloActual ?? 1); }, [estado?.cicloActual]);
-
-  // Afirmaciones ya validadas con datos: cierran solas sus notas en la Lista de Pendientes
-  useEffect(() => {
-    if (!estado) return;
-    api.datos.verificaciones().then(setVerificadas).catch(() => {});
-    const alVerificar = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail;
-      setVerificadas(prev => prev.includes(id) ? prev : [...prev, id]);
-    };
-    window.addEventListener(EVENTO_VERIFICACION, alVerificar);
-    return () => window.removeEventListener(EVENTO_VERIFICACION, alVerificar);
-  }, [!!estado]);
-
-  useEffect(() => {
     const alFinalizar = () => setSesionFinalizada(true);
     window.addEventListener(EVENTO_SESION_FINALIZADA, alFinalizar);
     return () => window.removeEventListener(EVENTO_SESION_FINALIZADA, alFinalizar);
   }, []);
 
-  // Inducción: Ramón Betancourt recibe al nuevo director a prueba y señala la interfaz
+  // Recorrido breve de Ramón Betancourt: el profesor ya dio el contexto del caso
   const ob = DICCIONARIOS[config.idioma].onboarding;
-  const nSolicitudes = (datos?.solicitudes.length ?? 0).toLocaleString(LOCALES[config.idioma]);
-  // En modo informativo Ramón recibe al equipo como Director de Operaciones y recorre solo las pestañas de consulta
   const obi = DICCIONARIOS[config.idioma].onboardingInformativo;
-  const pasosInformativo: PasoRecorrido[] = [
-    { ...obi.bienvenida, puntos: [...obi.bienvenida.puntos], alEntrar: () => setVista('caso') },
-    { objetivo: 'tab-caso', ...obi.caso, alEntrar: () => setVista('caso') },
-    { objetivo: 'tab-datos', titulo: obi.datos.titulo, texto: tr('onboardingInformativo.datos.texto', { n: nSolicitudes }), alEntrar: () => setVista('datos') },
-    { objetivo: 'tab-comentarios', ...obi.comentarios, alEntrar: () => setVista('datos') },
-    { objetivo: 'tab-proceso', ...obi.proceso, alEntrar: () => setVista('datos') },
-    { objetivo: 'tab-analisis', ...obi.analisis, alEntrar: () => setVista('analisis') },
-    { objetivo: 'tab-tablero', ...obi.tablero, alEntrar: () => setVista('tablero') },
-    { objetivo: 'tab-asesores', ...obi.sala, alEntrar: () => setVista('asesores') },
-    { objetivo: 'ayuda', ...obi.ayuda },
-    { ...obi.cierre, animo: 'feliz', alEntrar: () => setVista('caso') },
-  ];
-  const pasosRecorrido: PasoRecorrido[] = informativo ? pasosInformativo : [
-    { ...ob.prueba, puntos: [...ob.prueba.puntos], alEntrar: () => setVista('asesores') },
-    { objetivo: 'ciclo', ...ob.ciclos },
-    { objetivo: 'vidas', animo: 'enojado', ...ob.vidas, puntos: [...ob.vidas.puntos] },
-    { objetivo: 'credibilidad', ...ob.credibilidad },
-    { objetivo: 'presupuesto', ...ob.presupuesto },
-    { objetivo: 'tab-datos', titulo: ob.datos.titulo, texto: tr('onboarding.datos.texto', { n: nSolicitudes }), alEntrar: () => setVista('datos') },
-    { objetivo: 'tab-proceso', ...ob.proceso, alEntrar: () => setVista('datos') },
-    { objetivo: 'tab-comentarios', ...ob.comentarios, alEntrar: () => setVista('datos') },
-    { objetivo: 'tab-analisis', ...ob.analisis, alEntrar: () => setVista('analisis') },
-    { objetivo: 'tab-tablero', ...ob.tablero },
-    { objetivo: 'tab-asesores', ...ob.equipo },
-    { objetivo: 'pendientes', ...ob.pendientes },
-    { objetivo: 'tab-espina', ...ob.espina },
-    { objetivo: 'tab-decisiones', ...ob.decisiones, animo: 'enojado' },
-    { objetivo: 'ayuda', ...ob.ayuda },
+  const pasosRecorrido: PasoRecorrido[] = informativo ? [
+    { ...obi.bienvenida, alEntrar: () => setVista('datos') },
+    { objetivo: 'pestanas', ...obi.donde },
+    { ...obi.esperamos, animo: 'feliz' },
+  ] : [
+    { ...ob.bienvenida, alEntrar: () => setVista('asesores') },
+    { objetivo: 'indicadores', ...ob.reglas },
+    { objetivo: 'pestanas', ...ob.donde },
     { ...ob.evaluacion, animo: 'feliz' },
   ];
 
   function terminarOnboarding() {
     try { localStorage.setItem(CLAVE_ONBOARDING, '1'); } catch { /* sin almacenamiento */ }
     setMostrarOnboarding(false);
-    // Al terminar la inducción se vuelve al inicio: el caso en modo informativo, la Sala de Juntas en el completo
-    setVista(informativo ? 'caso' : 'asesores');
+    // Al terminar la inducción se vuelve al inicio: Datos en modo informativo, la Sala de Juntas en el completo
+    setVista(informativo ? 'datos' : 'asesores');
   }
 
   async function iniciar() {
@@ -309,6 +257,8 @@ export function Juego() {
     nav('/unirse');
   }
 
+  useTitulo(esperando ? tr('titulos.espera') : estado ? tr(`juego.tabs.${vista}`) : tr('titulos.juego'));
+
   if (mostrarConsentimiento) {
     return <Consentimiento onAceptado={onConsentimientoCompletado} />;
   }
@@ -322,8 +272,8 @@ export function Juego() {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-superficie)' }}>
         <div style={{ textAlign: 'center' }}>
           <img src="/favicon.png" alt="" width={48} height={48} style={{ marginBottom: 24 }} />
-          <div className="spinner" style={{ width: 28, height: 28, borderWidth: 2, marginBottom: 14 }} />
-          <p style={{ fontSize: 14, color: 'var(--color-texto-secundario)' }}>{tr('juego.cargando')}</p>
+          <div className="esq-linea" style={{ width: 160, margin: '0 auto 12px' }} />
+          <p role="status" style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)' }}>{tr('juego.cargando')}</p>
         </div>
       </div>
     );
@@ -362,173 +312,100 @@ export function Juego() {
   const credibilidad = estado.credibilidad ?? 50;
   const presupuesto = estado.presupuestoDisponible ?? 0;
   const esTratamiento = infoExp?.grupo === 'tratamiento';
-  const porResolver = pendientes.filter(p => !estaResuelto(p, verificadas)).length;
-
-  const credColor = credibilidad >= 60
-    ? '#4ade80'
-    : credibilidad >= 30
-      ? '#fbbf24'
-      : '#f87171';
+  const nivelCred = credibilidad >= 60 ? 'alta' : credibilidad >= 30 ? 'media' : 'baja';
+  const ancha = VISTAS_ANCHAS.includes(vista);
+  const sucursales = datos ? [...new Set(datos.solicitudes.map(s => Number(s['branchNum'])).filter(Number.isFinite))].sort((a, b) => a - b) : [];
 
   return (
     <div className="pagina" style={{ background: 'var(--color-fondo)' }}>
       <header className="barra-estado">
-        <div className="contenedor" style={{ display: 'flex', alignItems: 'stretch', gap: 0, maxWidth: vista === 'datos' || vista === 'analisis' || vista === 'tablero' ? 1680 : undefined }}>
+        <div className={`contenedor barra-estado-fila ${ancha ? 'contenedor-ancho' : ''}`}>
           <div className="barra-estado-item">
             <span className="barra-estado-label">{tr(informativo ? 'juego.equipo' : 'juego.director')}</span>
             <span className="barra-estado-valor">{nombreJugador}</span>
           </div>
-          <div className="barra-estado-item">
+          <div className="barra-estado-item ocultar-movil">
             <span className="barra-estado-label">{tr('juego.sesion')}</span>
             <span className="barra-estado-valor">{sesionNombre}</span>
           </div>
-          {informativo ? <div style={{ marginLeft: 'auto' }} /> : <>
-          <div className="barra-estado-item" data-tour="ciclo">
-            <span className="barra-estado-label">{tr('juego.ciclo')}</span>
-            <span className="barra-estado-valor">{ciclo} / 4</span>
-          </div>
-          <div className="barra-estado-item" data-tour="vidas">
-            <span className="barra-estado-label">{tr('juego.vidas')}</span>
-            <span className="barra-estado-valor" style={{ display: 'inline-flex', gap: 4 }}>
-              {Array.from({ length: 3 }, (_, i) => (
-                <span key={i} style={{ display: 'inline-flex', color: i < vidas ? '#f87171' : 'rgba(255,255,255,0.25)' }}>
-                  <Icono nombre="corazon" tamano={15} relleno={i < vidas} grosor={i < vidas ? 0 : 2} />
+          {informativo ? <div style={{ marginLeft: 'auto' }} /> : (
+            <div className="barra-indicadores" data-tour="indicadores">
+              <div className="barra-estado-item">
+                <span className="barra-estado-label">{tr('juego.ciclo')}</span>
+                <span className="barra-estado-valor">{ciclo} / 4</span>
+              </div>
+              <div className="barra-estado-item">
+                <span className="barra-estado-label">{tr('juego.vidas')}</span>
+                <span className="barra-estado-valor vidas" aria-label={tr('juego.vidasDe', { n: vidas })}>
+                  {Array.from({ length: 3 }, (_, i) => (
+                    <span key={i} className={i < vidas ? 'vida' : 'vida perdida'} aria-hidden="true">
+                      <Icono nombre="corazon" tamano={16} relleno={i < vidas} grosor={i < vidas ? 0 : 2} />
+                    </span>
+                  ))}
                 </span>
-              ))}
-              <span className="sr-only">{tr('juego.vidasDe', { n: vidas })}</span>
-            </span>
-          </div>
-          <div className="barra-estado-item" data-tour="credibilidad">
-            <span className="barra-estado-label">{tr('juego.credibilidad')}</span>
-            <span className="barra-estado-valor" style={{ color: credColor }}>
-              {credibilidad}%
-            </span>
-          </div>
-          <div className="barra-estado-item" data-tour="presupuesto" style={{ marginLeft: 'auto' }}>
-            <span className="barra-estado-label">{tr('juego.presupuesto')}</span>
-            <span className="barra-estado-valor">${presupuesto}</span>
-          </div>
-          </>}
-          <div className="barra-estado-item" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {!informativo && <button
-              onClick={() => setMostrarPendientes(true)}
-              data-tour="pendientes"
-              aria-label={tr('juego.pendientesAria', { n: porResolver })}
-              title={tr('juego.listaPendientes')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                background: 'rgba(255,255,255,0.1)',
-                color: '#fff',
-                border: '1px solid rgba(255,255,255,0.2)',
-                padding: '6px 10px',
-                fontSize: 13,
-              }}
-            >
-              <Icono nombre="diagnostico" tamano={16} />
-              <span className="ocultar-movil">{tr('juego.pendientes')}</span>
-              {porResolver > 0 && <span className="pendientes-contador">{porResolver}</span>}
-            </button>}
-            <button
-              onClick={() => setMostrarOnboarding(true)}
-              data-tour="ayuda"
-              aria-label={tr(informativo ? 'juego.comoFunciona' : 'juego.comoSeJuega')}
-              title={tr(informativo ? 'juego.comoFunciona' : 'juego.comoSeJuega')}
-              style={{
-                display: 'inline-flex',
-                background: 'rgba(255,255,255,0.1)',
-                color: '#fff',
-                border: '1px solid rgba(255,255,255,0.2)',
-                padding: 6,
-              }}
-            >
+              </div>
+              <div className="barra-estado-item">
+                <span className="barra-estado-label">{tr('juego.credibilidad')}</span>
+                <span className={`barra-estado-valor credibilidad-${nivelCred}`}>{credibilidad}%</span>
+              </div>
+              <div className="barra-estado-item">
+                <span className="barra-estado-label">{tr('juego.presupuesto')}</span>
+                <span className="barra-estado-valor">${presupuesto}</span>
+              </div>
+            </div>
+          )}
+          <div className="barra-estado-acciones">
+            <button className="barra-boton" onClick={() => setMostrarAyuda(true)} data-tour="ayuda"
+              aria-label={tr('juego.ayudaAria')} title={tr('juego.ayudaAria')}>
               <Icono nombre="pregunta" tamano={18} />
             </button>
-            <button
-              onClick={salir}
-              style={{
-                background: 'rgba(255,255,255,0.1)',
-                color: '#fff',
-                border: '1px solid rgba(255,255,255,0.2)',
-                padding: '6px 14px',
-                fontSize: 13,
-              }}
-            >
-              {tr('juego.salir')}
-            </button>
+            <button className="barra-boton" onClick={salir}>{tr('juego.salir')}</button>
           </div>
         </div>
       </header>
 
-      <main className="contenedor" style={{ flex: 1, paddingTop: 20, paddingBottom: 40, width: '100%', maxWidth: vista === 'datos' || vista === 'analisis' || vista === 'tablero' ? 1680 : undefined }}>
-        <div style={{
-          display: 'flex',
-          gap: 4,
-          marginBottom: 20,
-          background: 'var(--color-superficie)',
-          borderRadius: 'var(--radio)',
-          padding: 4,
-          boxShadow: 'var(--sombra)',
-          border: '1px solid var(--color-borde-sutil)',
-        }}>
-          {(informativo ? TABS_INFORMATIVO : TABS).map(t => (
-            <button
-              key={t.id}
-              onClick={() => onCambioVista(t.id)}
-              data-tour={`tab-${t.id}`}
-              aria-pressed={vista === t.id}
-              style={{
-                flex: 1,
-                padding: '10px 16px',
-                borderRadius: 'var(--radio-sm)',
-                fontSize: 14,
-                fontWeight: vista === t.id ? 600 : 500,
-                background: vista === t.id ? 'var(--color-primario)' : 'transparent',
-                color: vista === t.id ? '#fff' : 'var(--color-texto-secundario)',
-                transition: 'all var(--transicion)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-              }}
-            >
-              <Icono nombre={t.icono} tamano={17} />
+      <main className={`contenedor ${ancha ? 'contenedor-ancho' : ''}`} style={{ flex: 1, paddingTop: 'var(--esp-5)', paddingBottom: 'var(--esp-10)', width: '100%' }}>
+        <nav className="pestanas" data-tour="pestanas" aria-label={tr('juego.pestanasAria')}>
+          {TABS.map(t => (
+            <button key={t.id} className="pestana" onClick={() => onCambioVista(t.id)} aria-current={vista === t.id ? 'page' : undefined}>
+              <Icono nombre={t.icono} tamano={18} />
               {tr(`juego.tabs.${t.id}`)}
             </button>
           ))}
-        </div>
-
-        {esTratamiento && !informativo && vista === 'decisiones' && <AsesorAlgoritmico />}
+        </nav>
 
         <div key={vista} className="transicion-contenido">
-        {vista === 'caso' && <VistaCaso datos={datos} onVerDatos={() => onCambioVista('datos')} />}
-        {(vista === 'datos' || vista === 'analisis' || vista === 'tablero') && !datos && <CargaDatos error={errorDatos} onReintentar={reintentarDatos} />}
+        {(vista === 'datos' || vista === 'analisis' || vista === 'tablero') && !datos && <CargaDatos vista={vista} error={errorDatos} onReintentar={reintentarDatos} />}
         {vista === 'datos' && datos && <TabDatos datos={datos} />}
-        {vista === 'analisis' && datos && <ConstructorGraficos datos={datos} conEspina={!informativo} onAnalisis={onHerramientaUsada} onAgregarTablero={accionesTablero.agregar} />}
+        {vista === 'analisis' && datos && <ConstructorGraficos datos={datos} conVerificaciones={!informativo} onAnalisis={onHerramientaUsada} onAgregarTablero={accionesTablero.agregar} />}
         {vista === 'tablero' && datos && <TabTablero datos={datos} nombreEquipo={nombreJugador} onIrAnalisis={() => onCambioVista('analisis')} />}
         {vista === 'asesores' && (
-          <TabAsesores
-            onCredibilidadCambio={onCredibilidadCambio}
-            onRecargar={recargarEstado}
-            onAbrirLaptop={() => onCambioVista('datos')}
-            soloLectura={informativo}
-          />
-        )}
-        {vista === 'espina' && !informativo && <TabEspina />}
-        {vista === 'decisiones' && !informativo && (
-          <TabDecisiones estado={estado} onEstadoCambio={onEstadoCambio} onIrEspina={() => onCambioVista('espina')} />
+          <>
+            <TabAsesores
+              onCredibilidadCambio={onCredibilidadCambio}
+              onRecargar={recargarEstado}
+              onAbrirLaptop={() => onCambioVista('datos')}
+              soloLectura={informativo}
+            />
+            {!informativo && (
+              <>
+                {esTratamiento && <AsesorAlgoritmico />}
+                <TabDecisiones estado={estado} onEstadoCambio={onEstadoCambio} sucursales={sucursales} onIrAnalisis={() => onCambioVista('analisis')} />
+              </>
+            )}
+          </>
         )}
         </div>
       </main>
       <PiePagina />
-      {mostrarPendientes && !informativo && <Pendientes pendientes={pendientes} verificadas={verificadas} onCerrar={() => setMostrarPendientes(false)} />}
+      {mostrarAyuda && <AyudaContextual vista={vista} informativo={informativo} onCerrar={() => setMostrarAyuda(false)}
+        onRepetirBienvenida={() => { setMostrarAyuda(false); setMostrarOnboarding(true); }} />}
       {mostrarOnboarding && <Onboarding pasos={pasosRecorrido} onTerminar={terminarOnboarding} />}
     </div>
   );
 }
 
-function CargaDatos({ error, onReintentar }: { error: boolean; onReintentar: () => void }) {
+function CargaDatos({ vista, error, onReintentar }: { vista: Vista; error: boolean; onReintentar: () => void }) {
   const { t } = useSesion();
   if (error) {
     return (
@@ -538,7 +415,7 @@ function CargaDatos({ error, onReintentar }: { error: boolean; onReintentar: () 
       </div>
     );
   }
-  return <div style={{ padding: 40, textAlign: 'center' }}><div className="spinner" /></div>;
+  return <Esqueleto forma={vista === 'analisis' ? 'analisis' : vista === 'tablero' ? 'tablero' : 'tabla'} />;
 }
 
 // Pantalla que reemplaza al juego cuando el profesor finaliza la sesión

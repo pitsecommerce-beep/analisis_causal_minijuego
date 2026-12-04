@@ -280,7 +280,7 @@ function paretoEventos(filas: Fila[], spec: Spec, ctx: Contexto): ResultadoParet
   return cerrarPareto(conMedida, aditiva, spec.linea80, null, 0, etiqueta, null);
 }
 
-// Etapas del proceso con las fechas que las delimitan, igual que en la vista del proceso.
+// Etapas del proceso con las fechas que las delimitan, según el flujo del caso.
 // La consulta al buró no tiene duración propia en la base: su espera queda dentro de la revisión de CrOP.
 export const ETAPAS: { id: string; desde: string; hasta: string }[] = [
   { id: 'captura', desde: 'dateFirstInput', hasta: 'dateLastInput' },
@@ -638,7 +638,7 @@ export function tituloSpec(spec: Spec, ctx: Contexto): string {
   if (spec.tipo === 'dispersion') return `${nombreDe(ctx, spec.variableY)} vs. ${nombreDe(ctx, spec.variable).toLowerCase()}`;
   let base = t('constructor.tituloGrafico', { tipo, variable: nombreDe(ctx, spec.variable).toLowerCase() });
   if (['pareto', 'pareto_comparativo', 'pivote'].includes(spec.tipo) && spec.medida !== 'conteo') {
-    base = `${base} · ${etiquetaMedida(spec, ctx).toLowerCase()}`;
+    base = `${base}, ${etiquetaMedida(spec, ctx).toLowerCase()}`;
   }
   if (spec.estrato && spec.tipo !== 'histograma') base = `${base} ${t('constructor.porEstrato', { estrato: nombreDe(ctx, spec.estrato).toLowerCase() })}`;
   return base;
