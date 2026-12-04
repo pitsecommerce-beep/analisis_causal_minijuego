@@ -6,6 +6,7 @@ import { Unirse } from './paginas/Unirse.js';
 import { Juego } from './paginas/Juego.js';
 import { Resultados } from './paginas/Resultados.js';
 import { NoEncontrada } from './paginas/NoEncontrada.js';
+import { Muestras } from './paginas/Muestras.js';
 import { ProveedorUI } from './componentes/ui/Notificaciones.js';
 import { ProveedorSesion } from './i18n.js';
 
@@ -20,6 +21,7 @@ function Rutas() {
         <Route path="/unirse" element={<Unirse />} />
         <Route path="/juego" element={<Juego />} />
         <Route path="/resultados" element={<Resultados />} />
+        {import.meta.env.DEV && <Route path="/muestras" element={<Muestras />} />}
         <Route path="*" element={<NoEncontrada />} />
       </Routes>
     </div>
