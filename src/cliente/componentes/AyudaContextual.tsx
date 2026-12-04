@@ -18,7 +18,7 @@ export function AyudaContextual({ vista, informativo, onCerrar, onRepetirBienven
   const cerrarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    cerrarRef.current?.focus();
+    cerrarRef.current?.focus({ preventScroll: true });
     const onTecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
     window.addEventListener('keydown', onTecla);
     return () => window.removeEventListener('keydown', onTecla);
