@@ -1,6 +1,6 @@
 # Revisión de textos del participante
 
-Lista de los textos que cambiaron en la revisión para usuario final. Todos los textos del participante viven ahora en `src/compartido/i18n/es.ts` y `en.ts`; esta lista indica qué cambió respecto a la versión anterior. Los textos nuevos de las herramientas (constructor, tablero, El caso) están en las secciones `constructor`, `graficos`, `tablero` y `caso` de esos archivos.
+Lista de los textos que cambiaron en la revisión para usuario final. Todos los textos del participante viven ahora en `src/compartido/i18n/es.ts` y `en.ts`; esta lista indica qué cambió respecto a la versión anterior. Los textos nuevos de las herramientas están en las secciones `constructor`, `graficos`, `tablero`, `votacion`, `decisiones`, `resultados` y `ayuda` de esos archivos.
 
 ## Textos técnicos eliminados
 
@@ -53,30 +53,21 @@ Columnas calculadas nuevas: Días de envío a CrOP, Días en CrOP, Días hasta b
 | 2 ciclo(s) | 2 ciclos / 1 ciclo |
 | Ninguna (decisión sin causa ligada) | Ninguna, decisión sin causa ligada |
 | Selecciona... | Selecciona una métrica |
-| Métrica (actual: 18.9 dias) | Métrica · actual: 18.9 días |
+| Métrica (actual: 18.9 dias) | Métrica, actual: 18.9 días |
 | Valor prometido (actual: 18.9) | Valor prometido actual: 18.9 |
 | Error de servidor por presupuesto | «No te alcanza el presupuesto para esas acciones.» |
 
 ## Espina de pescado, votación y pendientes
 
-| Antes | Ahora |
-|---|---|
-| …adjuntas una gráfica o cálculo de la pestaña Datos. | …adjuntas un gráfico de la pestaña Análisis. |
-| Sin evidencia. En la pestaña Datos, usa "Adjuntar a la espina"… | Sin evidencia. En la pestaña Análisis, usa «Adjuntar a la espina» sobre un gráfico. |
-| Verificada (requiere evidencia) | Verificada, con tooltip «requiere evidencia» |
-| Evidencias guardadas desde Datos | Evidencias guardadas desde Análisis |
-| Eliminar causa (sin confirmar) | Eliminar causa pide confirmación |
-| Adjuntar evidencia guardada… | Adjuntar evidencia guardada |
-| Enviar a la espina… / Rama Personal | Enviar a la espina / Rama Personal |
-| ¿Por qué? (2) | Igual |
+Se eliminaron la espina de pescado, los 5 porqués, la Lista de Pendientes, El caso y la Vista del proceso. Sus secciones de texto (`espina`, `espinaUi`, `pendientesUi`, `caso`, `proceso`) ya no existen. El botón «Adjuntar a la espina» se quitó del constructor.
+
+## Votación de cierre de ciclo (nueva)
+
+Al cerrar cada ciclo el equipo elige hasta 3 causas de un catálogo fijo de 10 y liga a cada una un gráfico de su Tablero. El orden del catálogo cambia en cada partida. Textos en la sección `votacion`, incluidas las 10 causas en `votacion.causas`. El error «Elige un gráfico» aparece junto al campo.
 
 ## Inducción (modo completo)
 
-- «Los datos del proceso»: la cifra de solicitudes sale de la base (antes decía «1,500» fijo).
-- «La vista del proceso»: se quitó «mediana, media, desviación y percentil 90».
-- «La voz del cliente»: ahora dice «Empieza por aquí para saber de qué se quejan» (antes sugería hacer un Pareto por categoría).
-- «Las herramientas de Bohn»: reescrito para el constructor de Análisis y el botón «Agregar al tablero».
-- Paso nuevo: «Tu tablero».
+Se redujo a 4 pasos: «Bienvenido(a)», «Las reglas», «Dónde trabajar» y «Cómo te evaluamos». El resto pasó a la ayuda contextual (botón `?`), con un texto por pestaña en la sección `ayuda`.
 
 ## Acceso y sala de espera
 
@@ -91,11 +82,6 @@ Columnas calculadas nuevas: Días de envío a CrOP, Días en CrOP, Días hasta b
 
 La página para unirse cambia al idioma de la sesión en cuanto el código es válido.
 
-## Vista del proceso
-
-- Se quitó «(estrato)» del texto de introducción.
-- Los nombres de etapas y actores no cambian; ahora se traducen.
-
 ## Diálogos de asesores
 
 R2 conserva exactamente los mismos textos (lo comprueba `tests/dialogos.test.ts`). En las bases originales cambian solo estas líneas:
@@ -105,6 +91,7 @@ R2 conserva exactamente los mismos textos (lo comprueba `tests/dialogos.test.ts`
 | Bernardo | …la captura tarda 11 días y el back office también 11 días, en mediana. / Si tardan lo mismo, el problema no está en mis sucursales sino en CrOP. | …en mediana, la captura tarda {X} días y el back office, {Y}. / Antes de culpar a mis sucursales, revisen también lo que pasa en CrOP. |
 | Óscar | La mitad de los errores son de captura… | Casi la mitad de los errores son de captura… (según la base) |
 | Silvia | El error de captura es, por mucho, el más frecuente. / …capacitación para las 18 sucursales. | El error de captura es el más frecuente. / …capacitación para todas las sucursales. |
+| Diego (ambos) | Recomendaba checklist, buró y plástico | Recomienda checklist y capacitar a las 3 sucursales foco; buró y plástico son hallazgos secundarios |
 | Diego | Hay 142 expedientes aprobados… / Tres sucursales, la 110, la 676 y la 728, generan el 40% de los errores. | Hay expedientes aprobados… / Dos sucursales, la 110 y la 676 (A) o la 336 y la 637 (B), son las que más errores generan. |
 
 ## Comentarios de clientes de R2
@@ -113,4 +100,12 @@ Se reescribieron 75 de los 90 textos para que no contradigan su evidencia y no s
 
 ## Inducción del modo informativo
 
-Nueva. Ramón Betancourt recibe al equipo como Director de Operaciones con el mismo formato de pixel art y globo de diálogo, y recorre El caso, Datos, Comentarios, Proceso, Análisis, Tablero y Sala de Juntas. Sale al entrar por primera vez y se repite con el botón de ayuda, que en este modo dice «Cómo funciona». Los textos están en la sección `onboardingInformativo` de `es.ts` y `en.ts`. El contador de pasos ahora se traduce («3 de 10» / «3 of 10»).
+Se redujo a 3 pasos: «Bienvenidos», «Dónde trabajar» y «Lo que esperamos». El modo informativo abre en Datos. Textos en `onboardingInformativo`.
+
+## Otros textos nuevos
+
+- Resultados: desenlace, «Tus hallazgos clave» (con la etiqueta «Hallazgo adicional válido» para plástico y buró) y «Qué faltó». El desglose de puntos queda en un apartado plegable.
+- Tablero: aviso «Deshacer» de 5 segundos al quitar un gráfico o una acción, y aviso cuando un cambio no se pudo guardar.
+- Página no encontrada (404) y título de la pestaña del navegador por pantalla (sección `titulos`).
+- Panel del profesor: nota de una línea bajo cada opción de configuración. La opción Base aparece deshabilitada en modo completo con el motivo en la nota.
+- Separadores de punto medio y guiones largos reemplazados por comas o dos puntos en toda la interfaz.
