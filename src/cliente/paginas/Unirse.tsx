@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { olvidarPartidaAnterior } from '../pendientes.js';
+import { olvidarPartidaAnterior } from '../memoria.js';
 import { VistaAcceso } from '../componentes/ui/VistaAcceso.js';
 import { useUI } from '../componentes/ui/Notificaciones.js';
 import { useSesion } from '../i18n.js';
+import { useTitulo } from '../titulo.js';
 
 export function Unirse() {
   const nav = useNavigate();
   const { avisar } = useUI();
   const { fijarConfig, t } = useSesion();
+  useTitulo(t('titulos.unirse'));
 
   const [codigo, setCodigo] = useState('');
   const [nombre, setNombre] = useState('');

@@ -1365,8 +1365,8 @@ input[type='checkbox'].casilla {
 
 .modal.votacion { max-width: 560px; max-height: 90vh; overflow-y: auto; }
 .votacion-causas { list-style: none; margin: var(--esp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--esp-2); }
-.votacion-causas label { display: flex; align-items: flex-start; gap: var(--esp-2); font-size: var(--texto-apoyo); line-height: 1.45; padding: var(--esp-2) var(--esp-2); border: 1px solid var(--color-borde); border-radius: var(--radio); cursor: pointer; }
-.votacion-causas label span:nth-of-type(1) { flex: 1; }
+.votacion-causas li > label { display: flex; align-items: flex-start; gap: var(--esp-2); font-size: var(--texto-apoyo); line-height: 1.45; padding: var(--esp-2) var(--esp-2); border: 1px solid var(--color-borde); border-radius: var(--radio); cursor: pointer; }
+.votacion-causas li > label span:nth-of-type(1) { flex: 1; }
 
 /* --- Ramón Betancourt (Consejo) --- */
 .betancourt-retrato { image-rendering: pixelated; flex-shrink: 0; border: 2px solid var(--color-primario); border-radius: var(--radio-sm); }
@@ -1391,8 +1391,6 @@ input[type='checkbox'].casilla {
   .betancourt-aviso { flex-direction: column; align-items: center; }
   .betancourt-globo::before { display: none; }
 }
-.accion-causa { margin-top: var(--esp-2); display: flex; flex-direction: column; gap: var(--esp-1); cursor: default; }
-.accion-causa select { font-size: var(--texto-apoyo); padding: var(--esp-2) var(--esp-2); }
 
 /* --- Línea de tiempo del método (panel del profesor) --- */
 .linea-hitos { display: flex; flex-wrap: wrap; gap: var(--esp-2); margin-bottom: var(--esp-3); }
@@ -1497,10 +1495,10 @@ input[type='checkbox'].casilla {
 .campo-contrasena-ojo:hover, .campo-contrasena-ojo:focus-visible { color: var(--color-primario); background: var(--color-fondo); }
 
 /* Configuración de la sesión al crearla */
-.config-sesion { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--esp-2); margin-top: var(--esp-2); }
+.config-sesion { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-2); margin-top: var(--esp-2); }
 .config-sesion label { display: flex; flex-direction: column; gap: var(--esp-1); font-size: var(--texto-apoyo); font-weight: 500; color: var(--color-texto-secundario); }
 .config-sesion select:disabled { opacity: 0.55; cursor: not-allowed; }
-@media (max-width: 640px) { .config-sesion { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .config-sesion { grid-template-columns: 1fr; } }
 
 /* ── Constructor de gráficos ── */
 
@@ -1545,7 +1543,7 @@ input[type='checkbox'].casilla {
 
 .chip {
   display: inline-flex; align-items: center; gap: var(--esp-2); padding: var(--esp-1) var(--esp-2) var(--esp-1) var(--esp-2); font-size: var(--texto-apoyo); border-radius: var(--radio-pill);
-  background: var(--color-primario-suave); color: var(--color-primario); border: 1px solid transparent; min-height: 32px;
+  background: var(--color-primario-suave); color: var(--color-primario); border: 1px solid transparent; min-height: var(--objetivo-clic);
 }
 .chip:hover { border-color: var(--color-primario-claro); }
 .chip-campo { color: var(--color-texto-secundario); }

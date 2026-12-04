@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { PiePagina } from '../componentes/ui/PiePagina.js';
+import { useTitulo } from '../titulo.js';
 
 export function Inicio() {
   const nav = useNavigate();
+  useTitulo(null);
 
   return (
     <div className="pagina fondo-marca">

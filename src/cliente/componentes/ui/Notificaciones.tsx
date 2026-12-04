@@ -11,6 +11,8 @@ interface Aviso {
   tipo: TipoAviso;
   titulo: string;
   mensaje?: string | undefined;
+  // Aviso con "Deshacer": se cierra solo a los 5 segundos
+  deshacer?: (() => void) | undefined;
 }
 
 type TonoConfirmacion = 'primario' | 'exito' | 'advertencia' | 'peligro';
@@ -26,12 +28,15 @@ export interface OpcionesConfirmacion {
 
 interface ContextoUI {
   avisar: (tipo: TipoAviso, titulo: string, mensaje?: string) => void;
+  // Reemplaza al diálogo de confirmación cuando se quita algo: el cambio ya ocurrió y puede deshacerse
+  avisarDeshacer: (titulo: string, deshacer: () => void) => void;
   confirmar: (opciones: OpcionesConfirmacion) => Promise<boolean>;
 }
 
 const Contexto = createContext<ContextoUI | null>(null);
 
 const DURACION_AVISO = 4500;
+const DURACION_DESHACER = 5000;
 
 const ICONOS_AVISO: Record<TipoAviso, NombreIcono> = {
   exito: 'exito',
@@ -64,6 +69,12 @@ export function ProveedorUI({ children }: { children: ReactNode }) {
     window.setTimeout(() => cerrarAviso(id), DURACION_AVISO);
   }, [cerrarAviso]);
 
+  const avisarDeshacer = useCallback((titulo: string, deshacer: () => void) => {
+    const id = siguienteId.current++;
+    setAvisos(prev => [...prev.slice(-3), { id, tipo: 'info', titulo, deshacer }]);
+    window.setTimeout(() => cerrarAviso(id), DURACION_DESHACER);
+  }, [cerrarAviso]);
+
   const confirmar = useCallback((opciones: OpcionesConfirmacion) => {
     resolverRef.current?.(false);
     setConfirmacion(opciones);
@@ -77,7 +88,7 @@ export function ProveedorUI({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <Contexto.Provider value={{ avisar, confirmar }}>
+    <Contexto.Provider value={{ avisar, avisarDeshacer, confirmar }}>
       {children}
 
       <div className="avisos" role="region" aria-live="polite" aria-label={t('ui.notificaciones')}>
@@ -88,6 +99,9 @@ export function ProveedorUI({ children }: { children: ReactNode }) {
               <div className="aviso-titulo">{a.titulo}</div>
               {a.mensaje && <div className="aviso-mensaje">{a.mensaje}</div>}
             </div>
+            {a.deshacer && (
+              <button className="aviso-deshacer" onClick={() => { a.deshacer!(); cerrarAviso(a.id); }}>{t('ui.deshacer')}</button>
+            )}
             <button className="aviso-cerrar" onClick={() => cerrarAviso(a.id)} aria-label={t('ui.cerrarNotificacion')}>
               <Icono nombre="cerrar" tamano={16} />
             </button>

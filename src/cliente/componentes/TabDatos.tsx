@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { Icono } from './ui/Iconos.js';
-import { VistaProceso } from './VistaProceso.js';
 import { FiltrosBarra } from './FiltrosBarra.js';
 import { registrarEvento } from '../eventos.js';
 import { useSesion } from '../i18n.js';
@@ -11,7 +10,7 @@ import { aNumero, formatoFecha, localeActual } from '../analisis.js';
 import type { Columna } from '../analisis.js';
 import type { DatosJuego } from '../datos.js';
 
-type Vista = 'solicitudes' | 'comentarios' | 'proceso';
+type Vista = 'solicitudes' | 'comentarios';
 const FILAS_POR_PAGINA = 300;
 
 export function TabDatos({ datos }: { datos: DatosJuego }) {
@@ -23,7 +22,7 @@ export function TabDatos({ datos }: { datos: DatosJuego }) {
   const [descargando, setDescargando] = useState(false);
   const [errorDescarga, setErrorDescarga] = useState(false);
 
-  const tabla = vista === 'comentarios' ? 'comentarios' : 'solicitudes';
+  const tabla = vista;
   const cols = tabla === 'solicitudes' ? datos.colsSolicitudes : datos.colsComentarios;
   const filas = tabla === 'solicitudes' ? datos.solicitudes : datos.comentarios;
   const ctx: Contexto = useMemo(() => ({ columnas: cols, t, vocabulario: datos.vocabulario }), [cols, t, datos.vocabulario]);
@@ -77,22 +76,14 @@ export function TabDatos({ datos }: { datos: DatosJuego }) {
           <button role="tab" data-tour="tab-comentarios" aria-selected={vista === 'comentarios'} className={vista === 'comentarios' ? 'activo' : ''} onClick={() => cambiarVista('comentarios')}>
             {t('tablas.comentarios')} <span className="segmentado-n">{n(datos.comentarios.length)}</span>
           </button>
-          <button role="tab" data-tour="tab-proceso" aria-selected={vista === 'proceso'} className={vista === 'proceso' ? 'activo' : ''} onClick={() => cambiarVista('proceso')}>
-            {t('tablas.proceso')}
-          </button>
         </div>
-        {vista !== 'proceso' && (
-          <button className="btn-fantasma btn-sm" onClick={descargar} disabled={descargando}>
-            <Icono nombre="descargar" tamano={16} />{t('tablas.descargarExcel')}
-          </button>
-        )}
+        <button className="btn-fantasma btn-sm" onClick={descargar} disabled={descargando} aria-busy={descargando}>
+          <Icono nombre="descargar" tamano={16} />{t(descargando ? 'tablas.descargando' : 'tablas.descargarExcel')}
+        </button>
       </div>
       {errorDescarga && <div className="alerta-error" role="alert">{t('comun.errorDescarga')}</div>}
 
-      {vista === 'proceso' ? (
-        <VistaProceso filas={datos.solicitudes} estrato="" onEtapa={etapa => registrarEvento('proceso_etapa', { etapa, estrato: null })} />
-      ) : (
-        <>
+      <>
           <div className="datos-filtros">
             <FiltrosBarra filas={filas} columnas={cols.filter(c => !['comments', 'comentarioCliente'].includes(c.campo))} ctx={ctx} filtros={filtros}
               onCambio={f => { setFiltros(f); setLimite(FILAS_POR_PAGINA); }} />
@@ -112,6 +103,14 @@ export function TabDatos({ datos }: { datos: DatosJuego }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {visibles.length === 0 && (
+                    <tr><td colSpan={cols.length} className="celda-vacia">
+                      <div className="estado-vacio">
+                        <p>{t('tablas.sinFilas')}</p>
+                        <button className="btn-fantasma btn-sm" onClick={() => setFiltros([])}>{t('tablas.quitarFiltros')}</button>
+                      </div>
+                    </td></tr>
+                  )}
                   {visibles.slice(0, limite).map((r, i) => (
                     <tr key={i}>{cols.map(c => <td key={c.campo} className={c.campo === 'comentarioCliente' || c.campo === 'comments' ? 'celda-texto' : ''}>{formatear(r[c.campo], c, t)}</td>)}</tr>
                   ))}
@@ -121,13 +120,12 @@ export function TabDatos({ datos }: { datos: DatosJuego }) {
             <div className="datos-tabla-pie">
               <span>
                 {visibles.length === filas.length ? t('comun.filas', { n: n(filas.length) }) : t('comun.filasFiltradas', { n: n(visibles.length), total: n(filas.length) })}
-                {limite < visibles.length && ` · ${t('comun.mostrando', { n: n(limite) })}`}
+                {limite < visibles.length && `. ${t('comun.mostrando', { n: n(limite) })}`}
               </span>
               {limite < visibles.length && <button className="btn-fantasma btn-sm" onClick={() => setLimite(visibles.length)}>{t('comun.mostrarTodas')}</button>}
             </div>
           </div>
-        </>
-      )}
+      </>
     </div>
   );
 }
