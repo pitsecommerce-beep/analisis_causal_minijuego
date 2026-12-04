@@ -26,6 +26,8 @@ export interface Desglose {
   detalles: string[];
   // Causas votadas, para la pantalla de Resultados
   causas: { id: string; tipo: CausaEvaluable['tipo']; verificada: boolean; puntos: number }[];
+  // Hitos del método observados, para decir qué faltó
+  hitos: Hitos;
 }
 
 export interface Desenlace {
@@ -272,6 +274,7 @@ export function evaluarPartida(
     penalizaciones: pen.puntos,
     total,
     causas: diag.causas,
+    hitos: metodo.hitos,
     detalles: [
       '=== DIAGNÓSTICO ===',
       ...diag.detalles,

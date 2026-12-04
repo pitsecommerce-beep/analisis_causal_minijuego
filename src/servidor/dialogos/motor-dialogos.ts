@@ -20,7 +20,6 @@ export interface NodoDialogo {
   fase: string;
   expresion: string;
   lineas: string[];
-  // Nota que se agrega a la Lista de Pendientes del jugador al escuchar el nodo
   afirmacion?: Afirmacion;
   condicion?: CondicionNodo;
   respuestas: RespuestaDialogo[];

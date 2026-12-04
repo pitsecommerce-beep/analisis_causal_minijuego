@@ -1178,6 +1178,7 @@ app.get('/api/config/acciones', autenticarJugador, (req, res) => {
     costo: a.costo,
     demora: a.demora,
     descripcion: en ? a.descripcion_en ?? a.descripcion : a.descripcion,
+    requiereSucursales: !!(a as { requiereSucursales?: boolean }).requiereSucursales,
   })));
 });
 
