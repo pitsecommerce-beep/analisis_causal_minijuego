@@ -55,6 +55,7 @@
   min-height: var(--objetivo-clic); padding: var(--esp-2) var(--esp-4); background: none; border: 0; border-bottom: 2px solid transparent;
   color: var(--color-texto-secundario); font-weight: 600; font-size: var(--texto-cuerpo); cursor: pointer; white-space: nowrap; margin-bottom: -1px;
   transition: color var(--transicion), border-color var(--transicion);
+  display: inline-flex; align-items: center; gap: var(--esp-2);
 }
 .pestana:hover { color: var(--color-primario); }
 .pestana[aria-current="page"] { color: var(--color-primario); border-bottom-color: var(--color-primario); }
@@ -99,7 +100,9 @@
 .accion-card-texto { display: flex; flex-direction: column; gap: var(--esp-1); min-width: 0; }
 .accion-nombre { font-weight: 600; }
 .accion-descripcion { font-size: var(--texto-apoyo); color: var(--color-texto-secundario); line-height: 1.4; }
-.accion-costo { font-weight: 700; color: var(--color-primario); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.accion-costo { display: flex; flex-direction: column; align-items: flex-end; gap: var(--esp-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.accion-costo strong { color: var(--color-primario); font-size: var(--texto-cuerpo); }
+.accion-costo span { font-size: var(--texto-apoyo); color: var(--color-texto-secundario); }
 .accion-sucursales { border: 0; margin: 0; padding: 0 var(--esp-4) var(--esp-4); }
 .accion-sucursales legend { padding: 0; margin-bottom: var(--esp-2); font-size: var(--texto-apoyo); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
@@ -193,3 +196,14 @@
 @media (prefers-reduced-motion: reduce) {
   .esq-linea, .esq-boton, .esq-bloque, .esq-titular { animation: none; }
 }
+
+/* Ajustes tras la revisión visual */
+.config-sesion .config-opcion:first-child { grid-column: 1 / -1; }
+.config-sesion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.falto li { flex-direction: column; align-items: flex-start; gap: var(--esp-1); }
+.chips .chip { background: var(--color-superficie); border-color: var(--color-borde); }
+.chips .chip.activo { background: var(--color-primario); border-color: var(--color-primario); color: #fff; }
+@media (max-width: 1024px) { .barra-estado-fila .ocultar-movil { display: none; } }
+.kpi-cambio:not(.mejora):not(.empeora) .kpi-antes { text-decoration: none; }
+a.btn-primario { display: inline-flex; align-items: center; justify-content: center; min-height: var(--objetivo-clic); padding: var(--esp-2) var(--esp-6); border-radius: var(--radio); font-weight: 600; text-decoration: none; color: #fff; }
+a.btn-primario:hover { color: #fff; }
