@@ -6,21 +6,22 @@ import type {
   ResultadoControl, ResultadoCaja, ResultadoPivote, Resultado,
 } from '../constructor.js';
 import { useT } from '../i18n.js';
+import { SERIES, TOKENS } from '../estilos/paleta.js';
 import { LARGO_RACHA } from '../constructor.js';
 
-// Paleta sobria que se lee impresa en blanco y negro: barras en gris medio, acumulado en un acento oscuro.
+// Paleta sobria que se lee impresa en blanco y negro: barras en gris azulado, acumulado en dorado.
 // Los colores van como atributos (no clases) para que el PNG exportado se vea igual que en pantalla.
 export const PALETA = {
-  barra: '#8a94a3',
-  acento: '#c2410c',
-  referencia: '#1f2937',
-  rejilla: '#e5e8ed',
-  base: '#9aa5b4',
-  texto: '#1b2332',
-  textoSec: '#56637a',
-  superficie: '#ffffff',
-  // Grupos: los tres primeros tonos validados para dispersión; el cuarto, gris para "Otros"
-  grupos: ['#2a78d6', '#eb6834', '#1baf7a', '#9aa1a9'],
+  barra: SERIES.barra,
+  acento: SERIES.acento,
+  referencia: TOKENS.texto,
+  rejilla: TOKENS.bordeSutil,
+  base: TOKENS.textoTerciario,
+  texto: TOKENS.texto,
+  textoSec: TOKENS.textoSecundario,
+  superficie: TOKENS.superficie,
+  // Grupos: primario y dorado para las dos primeras series; grises azulados para el resto y "Otros"
+  grupos: [...SERIES.grupos],
 };
 const FUENTE = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
 const ALTO = 340;
@@ -542,7 +543,7 @@ export function PivoteTabla({ r, formatoCondicional }: { r: ResultadoPivote; for
   const fondo = (v: number | null) => {
     if (!formatoCondicional || v == null || vmax === vmin) return undefined;
     const k = (v - vmin) / (vmax - vmin);
-    return `rgba(42, 120, 214, ${(0.06 + k * 0.5).toFixed(2)})`;
+    return `rgba(${SERIES.escalaRgb}, ${(0.06 + k * 0.4).toFixed(2)})`;
   };
   const clave = (f: ResultadoPivote['filas'][number]) => (orden.col === -2 ? null : orden.col === -1 ? f.total : f.valores[orden.col]);
   const filas = [...r.filas].sort((a, b) => {

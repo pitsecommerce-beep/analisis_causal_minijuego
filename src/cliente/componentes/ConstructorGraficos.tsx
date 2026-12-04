@@ -168,7 +168,7 @@ export function ConstructorGraficos({ datos, conVerificaciones, onAgregarTablero
               {medidas.map(m => <option key={m} value={m}>{t(`medidas.${m}`)}</option>)}
             </select>
             {necesitaCampoMedida(spec.medida) && !esEventos && (
-              <select value={spec.campoMedida} onChange={e => cambiar({ campoMedida: e.target.value })} aria-label={t('constructor.campoMedida')} style={{ marginTop: 6 }}>
+              <select value={spec.campoMedida} onChange={e => cambiar({ campoMedida: e.target.value })} aria-label={t('constructor.campoMedida')} style={{ marginTop: 8 }}>
                 {soloNumeros.map(opcionCol)}
               </select>
             )}

@@ -38,16 +38,16 @@ export function Consentimiento({ onAceptado }: Props) {
     }}>
       <div className="tarjeta" style={{ maxWidth: 580, width: '100%' }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div className="icono-insignia icono-insignia-info icono-insignia-lg" style={{ marginBottom: 14 }}>
+          <div className="icono-insignia icono-insignia-info icono-insignia-lg" style={{ marginBottom: 16 }}>
             <Icono nombre="escudo" tamano={26} grosor={1.8} />
           </div>
-          <h2 style={{ color: 'var(--color-primario)', fontSize: 22, fontWeight: 700 }}>
+          <h2 style={{ color: 'var(--color-texto)', fontSize: 'var(--texto-titular)', fontWeight: 700 }}>
             {t('ui.consentimiento.titulo')}
           </h2>
         </div>
 
         <div style={{
-          fontSize: 14,
+          fontSize: 'var(--texto-control)',
           lineHeight: 1.7,
           color: 'var(--color-texto-secundario)',
           background: 'var(--color-superficie-alt)',
@@ -55,16 +55,16 @@ export function Consentimiento({ onAceptado }: Props) {
           padding: '20px 24px',
           marginBottom: 24,
         }}>
-          <p style={{ marginBottom: 14 }}>
+          <p style={{ marginBottom: 16 }}>
             {t('ui.consentimiento.intro')}
           </p>
-          <p style={{ marginBottom: 14 }}>
+          <p style={{ marginBottom: 16 }}>
             <strong style={{ color: 'var(--color-texto)' }}>{t('ui.consentimiento.datosTitulo')}</strong> {t('ui.consentimiento.datos')}
           </p>
-          <p style={{ marginBottom: 14 }}>
+          <p style={{ marginBottom: 16 }}>
             <strong style={{ color: 'var(--color-texto)' }}>{t('ui.consentimiento.gruposTitulo')}</strong> {t('ui.consentimiento.grupos')}
           </p>
-          <p style={{ marginBottom: 14 }}>
+          <p style={{ marginBottom: 16 }}>
             <strong style={{ color: 'var(--color-texto)' }}>{t('ui.consentimiento.confidencialidadTitulo')}</strong> {t('ui.consentimiento.confidencialidad')}
           </p>
           <p>
@@ -73,11 +73,11 @@ export function Consentimiento({ onAceptado }: Props) {
         </div>
 
         <div style={{ display: 'flex', gap: 12 }}>
-          <button className="btn-primario" style={{ flex: 1, padding: 14, fontSize: 15 }}
+          <button className="btn-primario" style={{ flex: 1, padding: 16, fontSize: 'var(--texto-cuerpo)' }}
             onClick={() => responder(true)} disabled={cargando}>
             {t('ui.consentimiento.acepto')}
           </button>
-          <button className="btn-fantasma" style={{ flex: 1, padding: 14, fontSize: 15 }}
+          <button className="btn-fantasma" style={{ flex: 1, padding: 16, fontSize: 'var(--texto-cuerpo)' }}
             onClick={() => responder(false)} disabled={cargando}>
             {t('ui.consentimiento.noAcepto')}
           </button>

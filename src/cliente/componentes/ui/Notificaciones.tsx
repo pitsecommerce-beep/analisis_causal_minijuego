@@ -126,7 +126,7 @@ function ModalConfirmacion({ opciones, onResponder }: {
   const claseBoton = tono === 'peligro' ? 'btn-peligro' : tono === 'advertencia' ? 'btn-advertencia' : tono === 'exito' ? 'btn-exito' : 'btn-primario';
 
   useEffect(() => {
-    confirmarRef.current?.focus();
+    confirmarRef.current?.focus({ preventScroll: true });
     function onTecla(e: KeyboardEvent) {
       if (e.key === 'Escape') onResponder(false);
     }

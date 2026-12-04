@@ -1,5 +1,5 @@
 import { useSesion } from '../i18n.js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NombreIcono } from './ui/Iconos.js';
 import { RamonMedioCuerpo } from './Betancourt.js';
 import type { Animo } from './sala/pixel.js';
@@ -48,6 +48,9 @@ function escalaRamon(): number {
 export function Onboarding({ pasos, onTerminar }: Props) {
   const { t } = useSesion();
   const [indice, setIndice] = useState(0);
+  const siguienteRef = useRef<HTMLButtonElement>(null);
+  // Foco en «Siguiente» sin desplazar la página
+  useEffect(() => { siguienteRef.current?.focus({ preventScroll: true }); }, [indice]);
   const [caja, setCaja] = useState<Caja | null>(null);
   const [escritos, setEscritos] = useState(0);
   const [escala, setEscala] = useState(escalaRamon);
@@ -152,7 +155,7 @@ export function Onboarding({ pasos, onTerminar }: Props) {
               {indice > 0 && (
                 <button className="btn-fantasma btn-sm" onClick={() => ir(indice - 1)}>{t('ui.onboarding.anterior')}</button>
               )}
-              <button className="btn-primario btn-sm" onClick={e => { e.stopPropagation(); siguiente(); }} autoFocus>
+              <button className="btn-primario btn-sm" onClick={e => { e.stopPropagation(); siguiente(); }} ref={siguienteRef}>
                 {esUltimo && !escribiendo ? t('ui.onboarding.comenzar') : t('ui.onboarding.siguiente')}
               </button>
             </div>

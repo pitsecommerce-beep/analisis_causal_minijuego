@@ -55,11 +55,11 @@ export function LineaTiempo({ sesionId }: { sesionId: string }) {
 
   return (
     <div style={{ marginTop: 24, borderTop: '1px solid var(--color-borde)', paddingTop: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <h4 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-primario)', margin: 0 }}>Línea de tiempo del método</h4>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+        <h4 style={{ fontSize: 'var(--texto-control)', fontWeight: 600, color: 'var(--color-texto)', margin: 0 }}>Línea de tiempo del método</h4>
         <div style={{ display: 'flex', gap: 8 }}>
           {lineas && lineas.length > 0 && (
-            <select value={elegido} onChange={e => setElegido(e.target.value)} style={{ width: 'auto', padding: '6px 10px', fontSize: 13 }} aria-label="Participante">
+            <select value={elegido} onChange={e => setElegido(e.target.value)} style={{ width: 'auto', padding: '6px 10px', fontSize: 'var(--texto-apoyo)' }} aria-label="Participante">
               {lineas.map(l => <option key={l.id} value={l.id}>{l.nombre} ({l.eventos.length})</option>)}
             </select>
           )}
@@ -67,7 +67,7 @@ export function LineaTiempo({ sesionId }: { sesionId: string }) {
         </div>
       </div>
       {error && <div className="alerta-error" role="alert">{error}</div>}
-      {lineas && lineas.length === 0 && <p style={{ fontSize: 14, color: 'var(--color-texto-terciario)' }}>Nadie se ha unido todavía.</p>}
+      {lineas && lineas.length === 0 && <p style={{ fontSize: 'var(--texto-control)', color: 'var(--color-texto-secundario)' }}>Nadie se ha unido todavía.</p>}
       {linea && (
         <>
           <div className="linea-hitos">
@@ -78,7 +78,7 @@ export function LineaTiempo({ sesionId }: { sesionId: string }) {
             ))}
           </div>
           {linea.eventos.length === 0
-            ? <p style={{ fontSize: 14, color: 'var(--color-texto-terciario)' }}>Sin actividad registrada.</p>
+            ? <p style={{ fontSize: 'var(--texto-control)', color: 'var(--color-texto-secundario)' }}>Sin actividad registrada.</p>
             : (
               <ol className="linea-tiempo">
                 {linea.eventos.map((e, i) => (

@@ -385,40 +385,24 @@ function Panel() {
 
   return (
     <div className="pagina" style={{ background: 'var(--color-fondo)' }}>
-      <header style={{
-        background: 'var(--color-primario)',
-        color: '#fff',
-        padding: '16px 0',
-        boxShadow: '0 2px 8px rgba(15, 43, 74, 0.2)',
-      }}>
-        <div className="contenedor" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <img src="/favicon.png" alt="IPADE" width={40} height={40} style={{ flexShrink: 0 }} />
+      <header className="encabezado-app">
+        <div className="contenedor encabezado-app-fila">
+          <div className="encabezado-app-marca">
+            <img src="/favicon.png" alt="IPADE" width={36} height={36} />
             <div>
-              <h1 style={{ fontSize: 20, fontWeight: 700 }}>Panel del Profesor</h1>
-              <p style={{ fontSize: 12, opacity: 0.6 }}>Director de Operaciones, ETF Bank</p>
+              <h1 className="encabezado-app-titulo">Panel del Profesor</h1>
+              <p className="encabezado-app-sub">Director de Operaciones, ETF Bank</p>
             </div>
           </div>
-          <button
-            onClick={cerrarSesion}
-            style={{
-              background: 'rgba(255,255,255,0.1)',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.2)',
-              padding: '8px 16px',
-              fontSize: 13,
-            }}
-          >
-            Cerrar sesión
-          </button>
+          <button className="btn-fantasma" onClick={cerrarSesion}>Cerrar sesión</button>
         </div>
       </header>
 
-      <main className="contenedor pagina-contenido" style={{ paddingTop: 24, paddingBottom: 40, width: '100%' }}>
+      <main className="contenedor pagina-contenido" style={{ paddingTop: 'var(--esp-8)', paddingBottom: 'var(--esp-10)', width: '100%' }}>
         <div className="grid-2">
           <div>
             <div className="tarjeta" style={{ marginBottom: 16 }}>
-              <h3 style={{ marginBottom: 14, fontSize: 16, fontWeight: 600, color: 'var(--color-primario)' }}>
+              <h3 style={{ marginBottom: 16, fontSize: 'var(--texto-cuerpo)', fontWeight: 600, color: 'var(--color-texto)' }}>
                 Nueva sesión de juego
               </h3>
               <form onSubmit={crearSesion}>
@@ -469,10 +453,10 @@ function Panel() {
             </div>
 
             <div className="tarjeta">
-              <h3 style={{ marginBottom: 14, fontSize: 16, fontWeight: 600, color: 'var(--color-primario)' }}>
+              <h3 style={{ marginBottom: 16, fontSize: 'var(--texto-cuerpo)', fontWeight: 600, color: 'var(--color-texto)' }}>
                 Mis sesiones
                 {sesiones.length > 0 && (
-                  <span style={{ fontWeight: 500, color: 'var(--color-texto-terciario)', marginLeft: 8, fontSize: 14 }}>
+                  <span style={{ fontWeight: 500, color: 'var(--color-texto-secundario)', marginLeft: 8, fontSize: 'var(--texto-control)' }}>
                     ({sesiones.length})
                   </span>
                 )}
@@ -485,14 +469,14 @@ function Panel() {
               )}
 
               {!cargandoLista && sesiones.length === 0 && (
-                <p style={{ color: 'var(--color-texto-terciario)', fontSize: 14, padding: '12px 0' }}>
+                <p style={{ color: 'var(--color-texto-secundario)', fontSize: 'var(--texto-control)', padding: '12px 0' }}>
                   Aún no has creado sesiones. Crea la primera con el formulario de arriba.
                 </p>
               )}
 
               {sesiones.length > 0 && (
                 <div className="sesiones-barra">
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 500 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', fontWeight: 500 }}>
                     <input
                       type="checkbox"
                       className="casilla"
@@ -525,10 +509,10 @@ function Panel() {
                     />
                     <div className="sesion-fila-info">
                       <div className="sesion-fila-nombre" title={s.nombre}>{s.nombre}</div>
-                      <div style={{ fontSize: 13, color: 'var(--color-texto-secundario)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span>Código: <strong style={{ letterSpacing: 1 }}>{s.codigo}</strong></span>
+                      <div style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)', marginTop: 4, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 8px' }}>
+                        <span style={{ whiteSpace: 'nowrap' }}>Código: <strong style={{ letterSpacing: 1 }}>{s.codigo}</strong></span>
                         <span className={`badge ${etiqueta.clase}`}>{etiqueta.texto}</span>
-                        <span style={{ color: 'var(--color-texto-terciario)' }}>{resumenConfig(s)}</span>
+                        <span style={{ color: 'var(--color-texto-secundario)' }}>{resumenConfig(s)}</span>
                       </div>
                     </div>
                     <div className="sesion-fila-acciones">
@@ -558,7 +542,7 @@ function Panel() {
 
           <div>
             {!detalle && sesiones.length > 0 && (
-              <div className="tarjeta" style={{ textAlign: 'center', padding: '40px 24px', color: 'var(--color-texto-terciario)' }}>
+              <div className="tarjeta" style={{ textAlign: 'center', padding: '40px 24px', color: 'var(--color-texto-secundario)' }}>
                 Selecciona "Ver" en una sesión para consultar participantes y configurar el experimento.
               </div>
             )}
@@ -566,7 +550,7 @@ function Panel() {
             {detalle && (
               <div className="tarjeta">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-                  <h3 style={{ marginBottom: 4, fontSize: 18, fontWeight: 700, color: 'var(--color-primario)', minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <h3 style={{ marginBottom: 4, fontSize: 'var(--texto-subtitulo)', fontWeight: 700, color: 'var(--color-texto)', minWidth: 0, overflowWrap: 'anywhere' }}>
                     {detalle.sesion.nombre}
                   </h3>
                   <button className="btn-fantasma btn-sm" onClick={() => { setDetalle(null); setResumenExp(null); }}
@@ -575,13 +559,13 @@ function Panel() {
                   </button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-                  <p style={{ color: 'var(--color-texto-secundario)', fontSize: 14 }}>
-                    Codigo: <strong style={{ fontSize: 22, letterSpacing: 3, color: 'var(--color-primario)' }}>{detalle.sesion.codigo}</strong>
+                  <p style={{ color: 'var(--color-texto-secundario)', fontSize: 'var(--texto-control)' }}>
+                    Codigo: <strong style={{ fontSize: 'var(--texto-titular)', letterSpacing: 3, color: 'var(--color-primario)' }}>{detalle.sesion.codigo}</strong>
                   </p>
                   <button className="btn-sutil btn-sm" onClick={() => copiarCodigo(detalle.sesion.codigo)}>
                     Copiar código
                   </button>
-                  <span style={{ fontSize: 13, color: 'var(--color-texto-secundario)' }}>{resumenConfig(detalle.sesion)}</span>
+                  <span style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)' }}>{resumenConfig(detalle.sesion)}</span>
                   <button className="btn-primario btn-sm" onClick={() => setVerTableros(true)} style={{ marginLeft: 'auto' }}>
                     Ver tableros de los equipos
                   </button>
@@ -597,14 +581,14 @@ function Panel() {
                   const filas = mostrarOcultos ? detalle.jugadores : activos;
                   return (
                     <>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                        <h4 style={{ fontSize: 14, fontWeight: 600 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                        <h4 style={{ fontSize: 'var(--texto-control)', fontWeight: 600 }}>
                           Participantes ({activos.length})
                         </h4>
                         <span className="en-vivo"><span className="en-vivo-punto" aria-hidden="true" />En vivo</span>
                       </div>
                       {filas.length === 0
-                        ? <p style={{ fontSize: 14, color: 'var(--color-texto-terciario)', padding: '8px 0' }}>Nadie se ha unido todavía</p>
+                        ? <p style={{ fontSize: 'var(--texto-control)', color: 'var(--color-texto-secundario)', padding: '8px 0' }}>Nadie se ha unido todavía</p>
                         : (
                           <div style={{ borderRadius: 'var(--radio)', overflow: 'auto', border: '1px solid var(--color-borde-sutil)' }}>
                             <table className="datos">
@@ -620,7 +604,7 @@ function Panel() {
                                       <td style={{ fontWeight: 500 }}>{j.nombre}</td>
                                       <td>
                                         {j.conectado == null
-                                          ? <span style={{ color: 'var(--color-texto-terciario)' }}>-</span>
+                                          ? <span style={{ color: 'var(--color-texto-secundario)' }}>-</span>
                                           : (
                                             <span className={`conexion ${j.conectado ? 'conexion-si' : 'conexion-no'}`}>
                                               <span className="conexion-punto" aria-hidden="true" />
@@ -639,11 +623,11 @@ function Panel() {
                         )
                       }
                       {ocultos.length > 0 && (
-                        <p style={{ fontSize: 12, color: 'var(--color-texto-secundario)', marginTop: 8 }}>
+                        <p style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)', marginTop: 8 }}>
                           {mostrarOcultos
                             ? `En gris, ${ocultos.length === 1 ? 'quien se desconectó' : 'quienes se desconectaron'} sin empezar a jugar. Pueden volver a unirse con el mismo nombre.`
                             : `${ocultos.length === 1 ? '1 participante se desconectó' : `${ocultos.length} participantes se desconectaron`} sin empezar a jugar y no ${ocultos.length === 1 ? 'aparece' : 'aparecen'} en la tabla. Pueden volver a unirse con el mismo nombre.`}{' '}
-                          <button className="enlace" style={{ background: 'none', padding: 0, fontSize: 12 }} onClick={() => setMostrarOcultos(!mostrarOcultos)}>
+                          <button className="enlace" style={{ background: 'none', padding: 0, fontSize: 'var(--texto-apoyo)' }} onClick={() => setMostrarOcultos(!mostrarOcultos)}>
                             {mostrarOcultos ? 'Ocultar' : 'Mostrar'}
                           </button>
                         </p>
@@ -655,17 +639,17 @@ function Panel() {
                 <LineaTiempo sesionId={detalle.sesion.id} />
 
                 <div style={{ marginTop: 24, borderTop: '1px solid var(--color-borde)', paddingTop: 20 }}>
-                  <h4 style={{ marginBottom: 10, fontSize: 14, fontWeight: 600, color: 'var(--color-primario)' }}>
+                  <h4 style={{ marginBottom: 12, fontSize: 'var(--texto-control)', fontWeight: 600, color: 'var(--color-texto)' }}>
                     Modo Experimento
                   </h4>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, cursor: 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, cursor: 'pointer' }}>
                     <input type="checkbox" className="casilla" checked={modoExp} onChange={e => setModoExp(e.target.checked)} />
-                    <span style={{ fontSize: 14 }}>Activar modo experimento</span>
+                    <span style={{ fontSize: 'var(--texto-control)' }}>Activar modo experimento</span>
                   </label>
                   <p className="config-nota">Asigna al azar el porcentaje indicado de participantes a un asesor algorítmico. Solo para investigación; déjalo apagado en clase.</p>
                   {modoExp && (
                     <div style={{ marginBottom: 12 }}>
-                      <label htmlFor="pct-trat" style={{ fontSize: 13, display: 'block', marginBottom: 6, color: 'var(--color-texto-secundario)' }}>
+                      <label htmlFor="pct-trat" style={{ fontSize: 'var(--texto-apoyo)', display: 'block', marginBottom: 8, color: 'var(--color-texto-secundario)' }}>
                         Grupo tratamiento: <strong>{pctTrat}%</strong>
                       </label>
                       <input id="pct-trat" type="range" min={0} max={100} value={pctTrat}
@@ -681,25 +665,25 @@ function Panel() {
 
                 {modoExp && resumenExp && (
                   <div style={{ marginTop: 20, borderTop: '1px solid var(--color-borde)', paddingTop: 20 }}>
-                    <h4 style={{ marginBottom: 10, fontSize: 14, fontWeight: 600, color: 'var(--color-primario)' }}>
+                    <h4 style={{ marginBottom: 12, fontSize: 'var(--texto-control)', fontWeight: 600, color: 'var(--color-texto)' }}>
                       Resumen del Experimento
                     </h4>
-                    <div className="grid-3" style={{ gap: 10, marginBottom: 16 }}>
+                    <div className="grid-3" style={{ gap: 12, marginBottom: 16 }}>
                       <div style={{ background: 'var(--color-superficie-alt)', borderRadius: 'var(--radio)', padding: 12, textAlign: 'center' }}>
-                        <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-primario)' }}>{resumenExp.totalEventos}</div>
-                        <div style={{ fontSize: 11, color: 'var(--color-texto-terciario)', marginTop: 2 }}>Eventos</div>
+                        <div style={{ fontSize: 'var(--texto-titular)', fontWeight: 700, color: 'var(--color-primario)' }}>{resumenExp.totalEventos}</div>
+                        <div style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)', marginTop: 4 }}>Eventos</div>
                       </div>
                       <div style={{ background: 'var(--color-superficie-alt)', borderRadius: 'var(--radio)', padding: 12, textAlign: 'center' }}>
-                        <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-info)' }}>
+                        <div style={{ fontSize: 'var(--texto-titular)', fontWeight: 700, color: 'var(--color-info)' }}>
                           {resumenExp.jugadores.filter((j: any) => j.grupo === 'control').length} / {resumenExp.jugadores.filter((j: any) => j.grupo === 'tratamiento').length}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--color-texto-terciario)', marginTop: 2 }}>Control / Trat.</div>
+                        <div style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)', marginTop: 4 }}>Control / Trat.</div>
                       </div>
                       <div style={{ background: 'var(--color-superficie-alt)', borderRadius: 'var(--radio)', padding: 12, textAlign: 'center' }}>
-                        <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-exito)' }}>
+                        <div style={{ fontSize: 'var(--texto-titular)', fontWeight: 700, color: 'var(--color-exito)' }}>
                           {resumenExp.jugadores.filter((j: any) => j.consentimiento).length}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--color-texto-terciario)', marginTop: 2 }}>Consentimiento</div>
+                        <div style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)', marginTop: 4 }}>Consentimiento</div>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>

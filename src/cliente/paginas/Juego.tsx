@@ -287,8 +287,8 @@ export function Juego() {
             <Icono nombre="reloj" tamano={26} grosor={1.8} />
           </div>
           <h3 style={{ color: 'var(--color-texto)', marginBottom: 8 }}>{tr('juego.noDisponible')}</h3>
-          <p style={{ color: 'var(--color-texto-secundario)', marginBottom: 20, fontSize: 14, lineHeight: 1.6 }}>{error}</p>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+          <p style={{ color: 'var(--color-texto-secundario)', marginBottom: 20, fontSize: 'var(--texto-control)', lineHeight: 1.6 }}>{error}</p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
             <button className="btn-primario" onClick={() => { setError(''); setCargando(true); comprobarSesion(); }}>
               {tr('juego.reintentar')}
             </button>
@@ -438,7 +438,7 @@ function CierreSesion({ estado, onResultados, onSalir, informativo }: { estado: 
           <Icono nombre="finalizar" tamano={26} grosor={1.8} />
         </div>
         <h3 style={{ color: 'var(--color-texto)', marginBottom: 8 }}>{t('juego.cierreTitulo')}</h3>
-        <p style={{ color: 'var(--color-texto-secundario)', marginBottom: 20, fontSize: 14, lineHeight: 1.6 }}>
+        <p style={{ color: 'var(--color-texto-secundario)', marginBottom: 20, fontSize: 'var(--texto-control)', lineHeight: 1.6 }}>
           {yaEvaluada
             ? t('juego.cierreEvaluada')
             : completoCiclos
@@ -446,16 +446,16 @@ function CierreSesion({ estado, onResultados, onSalir, informativo }: { estado: 
               : informativo ? t('juego.cierreInformativo') : t('juego.cierreJuego')}
         </p>
         {!informativo && !yaEvaluada && !completoCiclos && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 20, textAlign: 'left' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20, textAlign: 'left' }}>
             {datos.map(d => (
               <div key={d.etiqueta} style={{ padding: '10px 12px', borderRadius: 'var(--radio)', background: 'var(--color-fondo)' }}>
-                <div style={{ fontSize: 12, color: 'var(--color-texto-secundario)' }}>{d.etiqueta}</div>
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-texto)' }}>{d.valor}</div>
+                <div style={{ fontSize: 'var(--texto-apoyo)', color: 'var(--color-texto-secundario)' }}>{d.etiqueta}</div>
+                <div style={{ fontSize: 'var(--texto-subtitulo)', fontWeight: 700, color: 'var(--color-texto)' }}>{d.valor}</div>
               </div>
             ))}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
           {(yaEvaluada || completoCiclos) && (
             <button className="btn-primario" onClick={onResultados}>
               {yaEvaluada ? t('juego.verResultados') : t('juego.declararCausas')}
