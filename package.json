@@ -8,6 +8,7 @@
     "datos:verificar": "tsx src/servidor/consola/verificar-datos.ts",
     "motor:consola": "tsx src/servidor/consola/arnes.ts",
     "dialogos:recorrer": "tsx src/servidor/consola/recorrer-dialogos.ts",
+    "estilos:contraste": "tsx scripts/contraste.ts",
     "dev": "tsx src/servidor/api/servidor.ts",
     "dev:cliente": "vite",
     "build": "vite build && npm run build:datos && npm run build:servidor",
